@@ -1,0 +1,2327 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>필름로그 영화 카드뉴스 생성기</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Gaegu:wght@700&display=swap">
+<style>
+:root {
+  color-scheme: light;
+  --bg: #FFFFFF; --surface: #F7F7F7; --line: #E3E3E3;
+  --text: #222222; --sub: #555555; --muted: #767676;
+  --pink: #FFEBEB; --red: #D8121C; --btn: #222222; --btn-text: #FFFFFF; --focus: #D8121C;
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #1B1B1B; --surface: #242424; --line: #3A3A3A;
+    --text: #EDEDED; --sub: #BDBDBD; --muted: #9A9A9A;
+    --pink: #3A2426; --red: #FF6168; --btn: #EDEDED; --btn-text: #1B1B1B; --focus: #FF6168;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #1B1B1B; --surface: #242424; --line: #3A3A3A;
+  --text: #EDEDED; --sub: #BDBDBD; --muted: #9A9A9A;
+  --pink: #3A2426; --red: #FF6168; --btn: #EDEDED; --btn-text: #1B1B1B; --focus: #FF6168;
+}
+html { scroll-padding-top: env(safe-area-inset-top, 0px); }
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text);
+  font-family: "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; font-size: 15px; line-height: 1.6; word-break: keep-all; }
+button, input, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+[hidden] { display: none !important; }
+/* phones: no pinch / double-tap zoom, no sideways drift, no zoom-on-focus */
+html { touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+html, body { overflow-x: hidden; overscroll-behavior-x: none; }
+@media (max-width: 900px) { input, textarea, select { font-size: 16px !important; } }
+/* paste field for phones (no Ctrl+V there): long-press it and choose ‘붙여넣기’ */
+.drop .pick + input + .pick { margin-left: 6px; }
+.pzone { display: none; margin-top: 10px; min-height: 46px; border: 1.5px dashed var(--line); border-radius: 8px; background: var(--bg); padding: 11px 10px; font-size: 14px; color: var(--muted); text-align: center; caret-color: transparent; -webkit-user-select: text; user-select: text; }
+.pzone:empty::before { content: "여기를 길게 눌러 ‘붙여넣기’"; }
+.pzone:focus { outline: 2px solid var(--focus); outline-offset: 1px; }
+@media (hover: none), (max-width: 900px) { .pzone { display: block; } }
+
+.strip { height: 14px; background: #222; display: flex; align-items: center; padding: 0 8px; overflow: hidden; }
+.strip i { flex: none; width: 9px; height: 6px; border-radius: 2px; background: #fff; margin-right: 9px; }
+header.top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; background: var(--bg); border-bottom: 1px solid var(--line); }
+@media (max-width: 900px) { header.top { position: static; } }
+body.fit { overflow: hidden; }
+body.fit main { max-width: none; padding: 14px 20px; column-gap: 24px; row-gap: 10px; justify-content: center; align-items: stretch; align-content: start;
+  grid-template-columns: var(--pvw, 420px) var(--fmw, 440px); grid-template-rows: minmax(0, 1fr) auto; }
+body.fit .preview { grid-column: 1; grid-row: 1 / span 2; position: static; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+body.fit .panel { grid-column: 2; grid-row: 1; min-height: 0; overflow-y: auto; border: 1px solid var(--line); border-radius: 12px; padding: 18px 22px; }
+.side-acts { display: none; }
+body.fit .side-acts { display: flex; flex-direction: column; gap: 8px; grid-column: 2; grid-row: 2; align-self: end; }
+body.fit .side-acts .nav { margin-top: 0; }
+.nav-slot:empty { display: none; }
+body.fit .pv-head { margin: 0; }
+body.fit .stage { max-width: none; margin: 0; flex: none; }
+body.fit #bigFrame { aspect-ratio: auto; }
+body.fit .pv-tools, body.fit .tagwrap, body.fit .save-row { max-width: none; margin: 0; }
+body.fit .tagsw { margin: 0; padding: 8px 12px; }
+body.fit .save-row { grid-template-columns: 1fr 1fr 1.2fr; }
+body.fit .save-row .full { grid-column: auto; }
+body.fit .save-row .btn { padding: 9px 10px; }
+body.fit #previewPane .msg { margin: 0; min-height: 1.3em; font-size: 12.5px; }
+/* on laptops the status line floats as a short toast so the buttons can sit on the bottom line */
+body.fit #saveMsg { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 60; margin: 0; min-height: 0;
+  background: var(--btn); color: var(--btn-text); padding: 8px 16px; border-radius: 999px; font-size: 13px; box-shadow: 0 6px 20px rgba(0,0,0,.25); max-width: min(90vw, 560px); }
+body.fit #saveMsg.err { background: var(--red); color: #fff; }
+body.fit #saveMsg:empty { display: none; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 30; background: var(--bg); }
+.bar { max-width: 1240px; margin: 0 auto; padding: 12px 20px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.brand { font-weight: 900; font-size: 20px; letter-spacing: -0.02em; margin-right: auto; }
+.brand small { font-weight: 400; font-size: 13px; color: var(--muted); margin-left: 8px; letter-spacing: 0; }
+.steps { display: flex; gap: 4px; list-style: none; margin: 0; padding: 0; flex-wrap: wrap; align-items: center; }
+.steps button { border: 1px solid var(--line); background: var(--bg); border-radius: 999px; padding: 5px 12px; font-size: 13px; cursor: pointer; color: var(--sub); }
+.steps button[aria-current="step"], .steps button[aria-current="page"] { background: var(--btn); color: var(--btn-text); border-color: var(--btn); font-weight: 700; }
+.steps .sep { width: 1px; height: 18px; background: var(--line); margin: 0 6px; }
+
+main { max-width: 1240px; margin: 0 auto; padding: 24px 20px 60px; display: grid; grid-template-columns: minmax(0, 440px) minmax(0, 1fr); gap: 36px; align-items: start; }
+main.wide { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 900px) { main { grid-template-columns: minmax(0, 1fr); } }
+.panel h2 { font-size: 24px; font-weight: 900; margin: 0 0 4px; letter-spacing: -0.02em; }
+.panel .lead { color: var(--sub); margin: 0 0 20px; }
+.field { margin-bottom: 18px; }
+.field > label, .field > .label { display: block; font-weight: 700; font-size: 14px; margin-bottom: 6px; }
+.hint { font-size: 13px; color: var(--muted); margin: 5px 0 0; }
+input[type="text"], input[type="number"], input[type="date"], textarea { width: 100%; border: 1px solid var(--line); background: var(--bg); border-radius: 8px; padding: 10px 12px; line-height: 1.5; }
+textarea { resize: vertical; min-height: 96px; }
+input:focus, textarea:focus { border-color: var(--text); outline: none; box-shadow: 0 0 0 2px var(--pink); }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+.nav { display: flex; gap: 10px; margin-top: 26px; flex-wrap: wrap; }
+.btn { border: 1px solid var(--btn); background: var(--btn); color: var(--btn-text); font-weight: 700; padding: 11px 18px; border-radius: 8px; cursor: pointer; text-align: center; }
+.btn.ghost { background: transparent; color: var(--text); border-color: var(--line); }
+.btn.small { padding: 6px 12px; font-size: 13px; }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.btn.wide { flex: 1; }
+
+.swatches { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.sw { width: 34px; height: 34px; border-radius: 50%; border: 2px solid var(--bg); box-shadow: 0 0 0 1px var(--line); cursor: pointer; padding: 0; }
+.sw[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--text); }
+.custom { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--sub); border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px 3px 4px; cursor: pointer; }
+.custom input { width: 28px; height: 28px; border: 0; padding: 0; background: none; border-radius: 50%; cursor: pointer; }
+.fromposter { margin-top: 10px; font-size: 13px; color: var(--sub); }
+.fromposter .swatches { margin-top: 6px; }
+
+.drop { position: relative; border: 1.5px dashed var(--line); border-radius: 10px; background: var(--surface); padding: 16px; text-align: center; color: var(--sub); font-size: 13.5px; }
+.drop.over { border-color: var(--text); background: var(--pink); }
+.drop .pick { display: inline-block; margin-top: 8px; }
+.drop input[type="file"] { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.thumbs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 10px; }
+.thumb { position: relative; aspect-ratio: 16 / 10; border-radius: 6px; background-size: contain; background-repeat: no-repeat; background-position: center; background-color: var(--surface); border: 1px solid var(--line); }
+.thumb.poster { aspect-ratio: 2 / 3; width: 96px; background-size: cover; }
+.thumb button { position: absolute; top: 4px; right: 4px; width: 24px; height: 24px; border-radius: 50%; border: 0; background: rgba(0,0,0,.65); color: #fff; font-size: 14px; line-height: 1; cursor: pointer; }
+.thumb small { position: absolute; left: 4px; bottom: 3px; font-size: 10.5px; color: #fff; background: rgba(0,0,0,.6); padding: 0 5px; border-radius: 3px; }
+.searchlink { display: flex; gap: 10px; align-items: center; background: var(--pink); border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; font-size: 13.5px; }
+.searchlink a { flex: none; background: var(--btn); color: var(--btn-text); font-weight: 700; text-decoration: none; padding: 8px 12px; border-radius: 7px; }
+.searchlink p { margin: 0; color: var(--sub); line-height: 1.5; }
+.skipped { background: var(--surface); border-radius: 10px; padding: 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.count { font-size: 12.5px; color: var(--muted); text-align: right; margin-top: 4px; }
+.count.warn { color: var(--red); font-weight: 700; }
+
+/* star picker */
+.starrow { display: flex; align-items: center; gap: 16px; }
+.starpick { display: inline-flex; gap: 4px; cursor: pointer; border-radius: 8px; padding: 4px; touch-action: none; user-select: none; }
+.starpick .s { position: relative; font-size: 42px; line-height: 1; width: 1em; text-align: center; }
+.starpick .s .b { color: var(--line); }
+.starpick .s .f { position: absolute; left: 0; top: 0; overflow: hidden; white-space: nowrap; color: var(--star); }
+.starrow output { font-weight: 900; font-size: 24px; }
+
+.msg { font-size: 13.5px; margin-top: 8px; min-height: 1.4em; color: var(--sub); }
+.msg.err { color: var(--red); font-weight: 700; }
+
+.preview { position: sticky; top: 76px; }
+@media (max-width: 900px) { .preview { position: static; } }
+.pv-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 10px; gap: 10px; }
+.pv-head b { font-size: 15px; }
+.pv-head span { font-size: 13px; color: var(--muted); }
+.stage { width: 100%; max-width: 520px; margin: 0 auto; }
+.frame { position: relative; width: 100%; aspect-ratio: 4 / 5; overflow: hidden; border-radius: 8px; box-shadow: 0 1px 0 var(--line), 0 10px 30px rgba(0,0,0,.12); background: #ddd; }
+.frame > .cn { position: absolute; top: 0; left: 0; transform-origin: 0 0; }
+.frame .skipnote { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 8px; background: var(--surface); color: var(--sub); font-size: 14px; line-height: 1.5; }
+.mini .frame .skipnote { font-size: 10px; }
+/* per-page author switch */
+.tagwrap { max-width: 520px; margin: 12px auto 0; }
+.tagwrap:empty { display: none; }
+.tagsw { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--surface); border-radius: 10px; padding: 11px 14px; margin-top: 6px; cursor: pointer; }
+.tagsw span { font-size: 14px; font-weight: 700; }
+.tagsw small { display: block; font-weight: 400; font-size: 12.5px; color: var(--muted); }
+.tagsw input { appearance: none; -webkit-appearance: none; flex: none; width: 44px; height: 26px; border-radius: 13px; background: var(--line); position: relative; cursor: pointer; margin: 0; transition: background .15s; }
+.tagsw input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.3); transition: left .15s; }
+.tagsw input:checked { background: var(--btn); }
+.tagsw input:checked::after { left: 21px; }
+.tagsw input:disabled { opacity: .5; cursor: not-allowed; }
+@media (prefers-reduced-motion: reduce) { .tagsw input, .tagsw input::after { transition: none; } }
+.save-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; max-width: 520px; margin: 16px auto 0; }
+.save-row .full { grid-column: 1 / -1; }
+
+/* compact preview pinned on top (narrow screens) */
+.mini { display: none; }
+@media (max-width: 900px) {
+  .mini { display: flex; position: sticky; top: env(safe-area-inset-top, 0px); z-index: 15; gap: 12px; align-items: center;
+    background: var(--bg); border-bottom: 1px solid var(--line); padding: 10px 0; margin-top: -24px; }
+  .mini.off { display: none; }
+  .mini .frame.mbig { width: 104px; flex: none; border-radius: 5px; box-shadow: 0 2px 8px rgba(0,0,0,.15); cursor: pointer; }
+  .mini .mside { min-width: 0; flex: 1; }
+  .mini .mside b { font-size: 13px; display: block; }
+  .mini .mside span { font-size: 12px; color: var(--muted); }
+}
+
+/* archive */
+.arch-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 18px; flex-wrap: wrap; }
+.arch-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 18px; }
+.rec { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--surface); display: flex; flex-direction: column; }
+.rec .frame { border-radius: 0; box-shadow: none; }
+.rec .info { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 4px; flex: 1; }
+.rec .info b { font-size: 15px; line-height: 1.35; }
+.rec .meta { font-size: 12.5px; color: var(--muted); }
+.rec .rv { font-size: 13px; color: var(--sub); line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.rec .acts { display: flex; gap: 6px; margin-top: auto; padding-top: 8px; }
+.rec .acts .btn { flex: 1; }
+.empty { background: var(--surface); border-radius: 12px; padding: 40px 20px; text-align: center; color: var(--sub); }
+
+#host { position: fixed; top: 0; left: 0; z-index: 0; pointer-events: none; }
+.overlay { position: fixed; inset: 0; z-index: 100; background: rgba(20,20,20,.7); color: #fff; display: none; align-items: center; justify-content: center; font-weight: 700; font-size: 17px; }
+.overlay.on { display: flex; }
+.modal { position: fixed; inset: 0; z-index: 250; background: rgba(0,0,0,.45); display: none; align-items: center; justify-content: center; padding: 16px; }
+.modal.on { display: flex; }
+.ask-box { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 14px; padding: 22px 22px 18px; width: min(340px, 100%); box-shadow: 0 20px 50px rgba(0,0,0,.3); }
+.ask-box p { margin: 0 0 18px; line-height: 1.7; font-size: 16px; }
+.ask-acts { display: flex; gap: 8px; justify-content: flex-end; }
+.ask-acts .btn { min-width: 84px; }
+
+/* ================= CARD TEMPLATE (1080 × 1350) ================= */
+.cn { width: 1080px; height: 1350px; position: relative; overflow: hidden; color: #222; text-align: left;
+  font-family: "Noto Sans KR", "Noto Sans CJK KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; line-height: 1.5; word-break: keep-all; }
+.cn * { box-sizing: border-box; }
+.cn .abs { position: absolute; }
+.cn .img { background-size: cover; background-position: center; background-repeat: no-repeat; background-color: #CFCFCF; }
+.cn .fitimg { background-size: 100% 100%; background-repeat: no-repeat; background-color: #CFCFCF; }
+.cn .ph { display: flex; align-items: center; justify-content: center; color: #8A8A8A; font-size: 34px; font-weight: 700; text-align: center; }
+.cn .stars { display: inline-flex; gap: .06em; }
+.cn .stars .st { position: relative; display: inline-block; line-height: 1; }
+.cn .stars .st .b { opacity: .25; }
+.cn .stars .st .f { position: absolute; left: 0; top: 0; overflow: hidden; white-space: nowrap; }
+
+.b-shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(17,17,17,0) 38%, rgba(17,17,17,.8) 70%, rgba(17,17,17,.94) 100%); }
+.b-tag { position: absolute; right: 70px; bottom: 64px; z-index: 3; background: var(--acc); color: var(--on); font-weight: 700; font-size: 30px; line-height: 1.3; padding: 4px 16px; }
+.b-sub { position: absolute; left: 96px; right: 90px; font-size: 40px; color: rgba(255,255,255,.92); line-height: 1.4; }
+.b-title { position: absolute; left: 88px; right: 70px; bottom: 150px; font-weight: 900; color: #fff; letter-spacing: -0.02em; line-height: 1.24; }
+.b-page { position: absolute; inset: 0; background: linear-gradient(180deg, #FFFFFF 50%, var(--acc-soft) 100%); }
+.b-head { position: absolute; left: 0; right: 0; top: 108px; text-align: center; font-weight: 900; font-size: 84px; line-height: 1.24; letter-spacing: -0.02em; color: #1F1F1F; }
+.b-head .hl { position: relative; display: inline-block; z-index: 0; padding: 0 22px; }
+.b-head .hl::before { content: ""; position: absolute; left: 0; right: 0; top: 4%; bottom: 2%; background: var(--acc-light); z-index: -1; }
+.b-boxes { position: absolute; left: 90px; right: 90px; top: 290px; bottom: 140px; display: flex; flex-direction: column; align-items: center; gap: 34px; overflow: hidden; font-size: 36px; }
+.b-box { border: 3px solid #333; background: #fff; padding: 30px 44px; font-size: inherit; line-height: 1.62; color: #333; text-align: center; white-space: pre-wrap; max-width: 900px; }
+.b-shot { position: absolute; border: 3px solid #333; background-color: #fff; }
+.b-cap { position: absolute; left: 90px; right: 90px; bottom: 140px; max-height: 300px; overflow: hidden; background: var(--acc-soft); border: 3px solid #333; padding: 26px 40px; font-size: 36px; line-height: 1.55; color: #222; text-align: center; white-space: pre-wrap; }
+.b-poster { position: absolute; left: 110px; top: 290px; width: 380px; height: 540px; border: 3px solid #333; }
+.b-info { position: absolute; left: 540px; right: 90px; top: 300px; }
+.b-info .t { font-size: 54px; font-weight: 900; line-height: 1.25; letter-spacing: -0.02em; max-height: 136px; overflow: hidden; }
+.b-info .stars { font-size: 64px; color: var(--acc-strong); margin-top: 30px; }
+.b-info .sc { font-size: 46px; font-weight: 900; margin-top: 18px; }
+.b-info .sc small { font-size: 30px; color: #777; font-weight: 500; }
+.b-info .dt { display: inline-block; margin-top: 22px; font-size: 30px; border: 2.5px solid #333; padding: 6px 18px; background: #fff; }
+.b-call { position: absolute; left: 70px; right: 70px; top: 880px; bottom: 150px; overflow: hidden; display: flex; align-items: center; justify-content: center; text-align: center; font-family: "Gaegu", "Noto Sans KR", sans-serif; font-weight: 700; font-size: 72px; line-height: 1.32; color: #1F1F1F; white-space: pre-wrap; }
+
+/* memo items on the card */
+.b-box.m-item, .b-photo { position: absolute; transform: translateX(-50%); width: max-content; max-width: 900px; }
+.b-box.m-item { font-size: 36px; }
+.b-photo { border: 3px solid #333; background: #fff; padding: 12px; }
+.b-pgno { position: absolute; top: 62px; right: 70px; font-size: 28px; font-weight: 700; color: #777; }
+/* recap cards */
+.r-dark { position: absolute; inset: 0; background: #1C1C1C; }
+.r-strip { position: absolute; left: 0; right: 0; height: 56px; background: #0E0E0E; display: flex; align-items: center; justify-content: space-between; padding: 0 22px; }
+.r-strip i { display: block; width: 30px; height: 20px; border-radius: 5px; background: #F2F2F2; }
+.r-kick { position: absolute; left: 90px; top: 170px; font-size: 34px; font-weight: 700; letter-spacing: .18em; color: rgba(255,255,255,.7); }
+.r-year { position: absolute; left: 80px; top: 220px; font-size: 280px; font-weight: 900; line-height: 1; letter-spacing: -0.04em; color: #fff; }
+.r-title { position: absolute; left: 90px; top: 530px; font-size: 92px; font-weight: 900; line-height: 1.2; color: var(--acc-ondark); letter-spacing: -0.02em; }
+.r-stats { position: absolute; left: 90px; right: 90px; top: 760px; display: flex; gap: 40px; }
+.r-stat { flex: 1; border-top: 4px solid rgba(255,255,255,.85); padding-top: 22px; color: #fff; }
+.r-stat small { display: block; font-size: 32px; color: rgba(255,255,255,.65); }
+.r-stat b { display: block; font-size: 96px; font-weight: 900; line-height: 1.1; }
+.r-best { position: absolute; left: 90px; right: 90px; top: 1040px; font-size: 34px; color: rgba(255,255,255,.8); line-height: 1.5; }
+.r-best b { color: #fff; }
+.r-rows { position: absolute; left: 90px; right: 90px; top: 270px; display: flex; flex-direction: column; gap: 18px; }
+.r-row { display: flex; align-items: center; gap: 30px; height: 172px; }
+.r-rk { width: 70px; flex: none; font-size: 84px; font-weight: 900; color: var(--acc-strong); text-align: center; line-height: 1; }
+.r-pt { width: 112px; height: 168px; flex: none; border: 3px solid #333; }
+.r-info { min-width: 0; flex: 1; }
+.r-info b { display: block; font-size: 44px; font-weight: 900; line-height: 1.2; white-space: nowrap; overflow: hidden; }
+.r-info .stars { font-size: 38px; color: var(--acc-strong); margin-top: 8px; }
+.r-info .sc { font-size: 34px; font-weight: 900; margin-left: 12px; }
+.r-info p { margin: 6px 0 0; font-size: 30px; color: #666; white-space: nowrap; overflow: hidden; }
+.r-chart { position: absolute; left: 105px; top: 300px; width: 870px; height: 470px; }
+.r-bar { position: absolute; bottom: 60px; width: 56px; }
+.r-bar i { position: absolute; left: 0; right: 0; bottom: 0; background: #D9D9D9; }
+.r-bar.max i { background: var(--acc); }
+.r-bar b { position: absolute; left: -20px; right: -20px; text-align: center; font-size: 30px; font-weight: 900; color: #333; }
+.r-bar small { position: absolute; left: -20px; right: -20px; bottom: -50px; text-align: center; font-size: 26px; color: #666; }
+.rc-sub { position: absolute; left: 90px; right: 90px; top: 96px; font-size: 34px; color: #555; font-weight: 500; }
+.rc-title { position: absolute; left: 90px; right: 90px; top: 146px; font-size: 96px; font-weight: 900; letter-spacing: -0.03em; line-height: 1.15; color: #1F1F1F; }
+.rc-title .hl { position: relative; display: inline-block; z-index: 0; padding: 0 14px; }
+.rc-title .hl::before { content: ""; position: absolute; left: 0; right: 0; top: 8%; bottom: 2%; background: var(--acc-light); z-index: -1; }
+.rc-dow { position: absolute; height: 46px; line-height: 46px; text-align: center; font-size: 26px; font-weight: 700; color: #777; }
+.rc-day { position: absolute; overflow: hidden; background: #F1F1F1; border-radius: 6px; }
+.rc-day.has { border: 5px solid var(--acc); background-size: cover; background-position: center; }
+.rc-n { position: absolute; left: 10px; top: 6px; font-size: 26px; font-weight: 700; color: #666; }
+.rc-day.has .rc-n { color: #fff; text-shadow: 0 1px 4px rgba(0,0,0,.7); }
+.rc-more { position: absolute; right: 6px; bottom: 6px; background: rgba(0,0,0,.72); color: #fff; font-size: 22px; font-weight: 700; border-radius: 20px; padding: 0 10px; }
+.recap-pick { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.recap-pick b { margin-right: 6px; }
+.recap-pick label { font-size: 13.5px; color: var(--sub); }
+.r-statbox { position: absolute; top: 290px; width: 430px; height: 190px; border: 3px solid #333; background: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
+.r-statbox small { font-size: 30px; color: #666; font-weight: 700; }
+.r-statbox b { font-size: 76px; font-weight: 900; line-height: 1; }
+.r-hilo { position: absolute; top: 860px; width: 430px; height: 320px; border: 3px solid #333; background: #fff; padding: 24px; display: flex; gap: 22px; }
+.r-hilo .r-pt { width: 150px; height: 225px; }
+.r-hilo small { display: block; font-size: 26px; font-weight: 700; color: var(--acc-strong); }
+.r-hilo b { display: block; font-size: 36px; font-weight: 900; line-height: 1.25; margin-top: 8px; max-height: 170px; overflow: hidden; }
+.r-hilo span { display: block; font-size: 32px; font-weight: 900; margin-top: 10px; }
+
+/* editing memo layout inside the preview */
+.frame.editable .m-item { cursor: grab; touch-action: none; }
+.frame.editable .m-item:hover, .frame.editable .m-item:focus-visible { outline: 8px dashed #222; outline-offset: 8px; }
+.frame.editable .m-item.dragging { cursor: grabbing; }
+.frame.editable .rz { position: absolute; right: -30px; bottom: -30px; width: 60px; height: 60px; border-radius: 50%; background: #222; border: 8px solid #fff; box-shadow: 0 0 0 3px #222; cursor: nwse-resize; touch-action: none; opacity: 0; }
+.frame.editable .m-item:hover .rz, .frame.editable .m-item:focus .rz, .frame.editable .rz:active { opacity: 1; }
+@media (hover: none) { .frame.editable .rz { opacity: .85; } }
+.pv-tools { max-width: 520px; margin: 10px auto 0; display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--muted); flex-wrap: wrap; }
+.pv-tools:empty { display: none; }
+.pager { display: inline-flex; align-items: center; gap: 6px; color: var(--text); font-weight: 700; }
+.pager button { width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--line); background: var(--bg); cursor: pointer; line-height: 1; }
+.pager button:disabled { opacity: .35; cursor: default; }
+
+/* AI helper + caption */
+.ai { background: var(--surface); border-radius: 10px; padding: 12px 14px; margin-top: 10px; }
+.ai-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.ai-row .hint { margin: 0; }
+.cands { display: grid; gap: 6px; margin-top: 10px; }
+.cands:empty { display: none; }
+.cand { text-align: left; border: 1px solid var(--line); background: var(--bg); border-radius: 8px; padding: 9px 12px; cursor: pointer; font-size: 14px; }
+.cand:hover { border-color: var(--text); }
+.ai-out { white-space: pre-wrap; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-top: 10px; font-size: 14px; line-height: 1.6; }
+.mphotos { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.mphotos .thumb { width: 92px; aspect-ratio: auto; height: 70px; }
+.caparea textarea { min-height: 160px; font-size: 14px; }
+.memo-under { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 6px; min-height: 30px; }
+.memo-under .count { margin: 0 0 0 auto; }
+.h2row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 4px; }
+.h2row h2 { margin: 0 !important; }
+.pgtabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.pgtabs button { border: 1px solid var(--line); background: var(--bg); border-radius: 8px; padding: 6px 12px; font-size: 13px; cursor: pointer; color: var(--sub); }
+.pgtabs button[aria-selected="true"] { background: var(--btn); color: var(--btn-text); border-color: var(--btn); font-weight: 700; }
+.pgtabs .pg-add { border-style: dashed; }
+.pgtabs .pg-del { margin-left: auto; color: var(--red); }
+.sortlist { display: grid; gap: 6px; margin-top: 10px; user-select: none; -webkit-user-select: none; }
+.thumbs { user-select: none; -webkit-user-select: none; }
+.pr-row, .mp-row { display: flex; align-items: center; gap: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; min-width: 0; }
+.pr-row span { font-size: 13.5px; color: var(--sub); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.handle { flex: none; width: 28px; height: 28px; border: 0; border-radius: 6px; background: none; color: var(--muted); cursor: grab; font-size: 16px; line-height: 1; touch-action: none; }
+.handle:hover { background: var(--line); color: var(--text); }
+.sorting { opacity: .55; }
+.drop-target { outline: 2px dashed var(--red); outline-offset: 2px; }
+.thumb .handle { position: absolute; top: 4px; left: 4px; width: 24px; height: 24px; background: rgba(0,0,0,.6); color: #fff; border-radius: 50%; font-size: 12px; }
+.mp-th { position: relative; width: 54px; height: 40px; flex: none; border-radius: 4px; background-size: cover; background-position: center; background-color: var(--line); }
+.mp-x { position: absolute; top: -7px; right: -7px; width: 20px; height: 20px; padding: 0; border-radius: 50%; border: 2px solid var(--bg); background: #222; color: #fff; font-size: 12px; line-height: 1; cursor: pointer; }
+.frame.editable .px { position: absolute; top: -30px; right: -30px; width: 64px; height: 64px; padding: 0; border-radius: 50%; border: 6px solid #fff; background: #222; color: #fff; font-size: 40px; line-height: 1; cursor: pointer; opacity: 0; box-shadow: 0 0 0 2px #222; }
+.frame.editable .m-item:hover .px, .frame.editable .m-item:focus-within .px { opacity: 1; }
+@media (hover: none) { .frame.editable .px { opacity: .9; } }
+.mp-row select { font: inherit; font-size: 13px; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 5px 6px; min-width: 0; }
+.mp-row select:first-of-type { flex: 1; }
+.top5 li .btn { flex: none; }
+.field > label.tagsw { display: flex; margin-bottom: 0; font-weight: 400; }
+
+/* archive sub views */
+.subtabs { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 3px; gap: 2px; margin-bottom: 18px; }
+.subtabs button { border: 0; background: none; border-radius: 999px; padding: 6px 16px; cursor: pointer; font-size: 14px; color: var(--sub); }
+.subtabs button[aria-selected="true"] { background: var(--btn); color: var(--btn-text); font-weight: 700; }
+.cal-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+.cal-head b { font-size: 18px; min-width: 118px; text-align: center; }
+.cal-head .sum { margin-left: auto; font-size: 13px; color: var(--muted); }
+.cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
+.cal .dow { font-size: 12px; text-align: center; padding: 6px 0; color: var(--muted); border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--surface); }
+.cal .day { position: relative; overflow: hidden; aspect-ratio: 2 / 3; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 3px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.cal .day.out { background: var(--surface); }
+.cal-wrap { display: flex; gap: 24px; align-items: flex-start; flex-wrap: wrap; }
+.cal-box { flex: none; max-width: 100%; }
+.cal-side { flex: 1; min-width: 260px; }
+.cal-side .detail:first-child { margin-top: 0; }
+.cal .dn { font-size: 11px; color: var(--sub); display: flex; justify-content: space-between; align-items: center; min-height: 20px; }
+.cal .day.today .dn b { background: var(--btn); color: var(--btn-text); border-radius: 999px; padding: 0 6px; }
+.made { width: 8px; height: 8px; border-radius: 50%; background: var(--red); flex: none; display: inline-block; }
+.cal .dfill { position: absolute; inset: 0; border: 0; padding: 0; margin: 0; background-size: cover; background-position: center; background-color: var(--line); cursor: pointer; }
+.cal .dfill::after { content: ""; position: absolute; inset: 0 0 auto; height: 32px; background: linear-gradient(rgba(0,0,0,.55), rgba(0,0,0,0)); }
+.cal .dfill[aria-pressed="true"] { box-shadow: inset 0 0 0 3px var(--red); }
+.cal .day.has .dn { position: relative; z-index: 1; color: #fff; pointer-events: none; }
+.cal .day.has .made { box-shadow: 0 0 0 2px #fff; }
+.cal .day .more { position: absolute; right: 4px; bottom: 4px; z-index: 1; background: rgba(0,0,0,.7); color: #fff; font-size: 11px; border-radius: 999px; padding: 0 6px; pointer-events: none; }
+.cal .pt { width: 38px; aspect-ratio: 2 / 3; border-radius: 3px; background-size: cover; background-position: center; border: 0; padding: 0; cursor: pointer; background-color: var(--line); }
+.cal .pt[aria-pressed="true"] { outline: 2px solid var(--red); outline-offset: 1px; }
+.cal .more { font-size: 11px; color: var(--muted); align-self: center; }
+@media (max-width: 640px) { .cal .day { padding: 3px; } }
+.legend { font-size: 12.5px; color: var(--muted); margin-top: 8px; display: flex; gap: 16px; flex-wrap: wrap; align-items: center; }
+.legend i { display: inline-block; vertical-align: middle; margin-right: 5px; }
+.legend .lp { width: 10px; height: 15px; background: var(--line); border-radius: 2px; }
+.detail { display: flex; gap: 14px; margin-top: 16px; background: var(--surface); border-radius: 10px; padding: 12px; align-items: flex-start; }
+.detail .pt2 { width: 76px; aspect-ratio: 2 / 3; border-radius: 4px; background-size: cover; background-position: center; flex: none; background-color: var(--line); }
+.detail .dinfo { min-width: 0; flex: 1; display: grid; gap: 3px; }
+.detail .dinfo b { font-size: 16px; }
+.detail .dinfo span { font-size: 13px; color: var(--sub); }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 20px; }
+.stat { background: var(--surface); border-radius: 10px; padding: 12px 14px; min-width: 0; }
+.stat small { display: block; font-size: 12.5px; color: var(--muted); }
+.stat b { display: block; font-size: 26px; font-weight: 900; line-height: 1.3; }
+.stat span { font-size: 13px; color: var(--sub); display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.recap-sec { margin-bottom: 24px; }
+.recap-sec h3 { font-size: 16px; margin: 0 0 10px; }
+.bars { display: grid; grid-template-columns: repeat(12, 1fr); gap: 6px; align-items: end; height: 150px; border-bottom: 1px solid var(--line); }
+.bars .mbar { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 3px; font-size: 11px; color: var(--sub); }
+.bars .mbar i { display: block; width: 28px; max-width: 80%; flex: none; background: var(--line); border-radius: 4px 4px 0 0; min-height: 2px; }
+.bars .mbar.max i { background: var(--red); }
+.bars-x { display: grid; grid-template-columns: repeat(12, 1fr); gap: 6px; font-size: 11px; color: var(--muted); text-align: center; margin-top: 4px; }
+.top5 { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.top5 li { display: flex; gap: 12px; align-items: center; background: var(--surface); border-radius: 10px; padding: 8px 12px; min-width: 0; }
+.top5 .rk { font-weight: 900; font-size: 20px; width: 22px; color: var(--red); flex: none; text-align: center; }
+.top5 .pt2 { width: 40px; aspect-ratio: 2 / 3; border-radius: 3px; background-size: cover; background-position: center; flex: none; background-color: var(--line); }
+.top5 .ti { min-width: 0; flex: 1; }
+.top5 .ti b { display: block; font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.top5 .ti span { font-size: 12.5px; color: var(--muted); }
+.recap-acts { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.recap-acts select { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 9px 10px; }
+.yearsel { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
+
+/* monthly replay */
+.replay { position: fixed; inset: 0; z-index: 200; background: rgba(8,8,8,.88); display: none; align-items: center; justify-content: center; padding: 16px; }
+.replay.on { display: flex; }
+.rp-stage { position: relative; width: min(420px, 100%); height: min(760px, calc(100vh - 32px)); border-radius: 18px; overflow: hidden; color: #fff; }
+.rp-bars { position: absolute; top: 12px; left: 12px; right: 52px; display: flex; gap: 4px; z-index: 4; }
+.rp-bars i { flex: 1; height: 3px; background: rgba(255,255,255,.3); border-radius: 2px; overflow: hidden; }
+.rp-bars i b { display: block; height: 100%; width: 0; background: #fff; }
+.rp-close { position: absolute; top: 4px; right: 8px; z-index: 5; width: 40px; height: 40px; border: 0; background: none; color: #fff; font-size: 26px; cursor: pointer; }
+.rp-tap { position: absolute; top: 40px; bottom: 0; width: 50%; z-index: 2; border: 0; background: none; cursor: pointer; }
+.rp-tap.prev { left: 0; } .rp-tap.next { right: 0; }
+.rp-slide { position: absolute; inset: 0; padding: 64px 28px 40px; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; gap: 14px; opacity: 0; visibility: hidden; transition: opacity .35s; }
+.rp-slide.on { opacity: 1; visibility: visible; }
+.rp-slide.on .a1 { animation: rpUp .7s both; }
+.rp-slide.on .a2 { animation: rpUp .7s .25s both; }
+.rp-slide.on .a3 { animation: rpUp .7s .5s both; }
+.rp-slide.on .a4 { animation: rpUp .7s .8s both; }
+.rp-slide.on .zoom { animation: rpZoom .8s .15s both; }
+@keyframes rpUp { from { opacity: 0; transform: translateY(26px); } to { opacity: 1; transform: none; } }
+@keyframes rpZoom { from { opacity: 0; transform: scale(.6) rotate(-6deg); } to { opacity: 1; transform: none; } }
+.rp-kicker { font-size: 14px; letter-spacing: .14em; opacity: .75; font-weight: 700; }
+.rp-big { font-size: 96px; font-weight: 900; line-height: 1; letter-spacing: -0.04em; }
+.rp-mid { font-size: 26px; font-weight: 900; line-height: 1.3; }
+.rp-sub { font-size: 15px; opacity: .85; line-height: 1.5; }
+.rp-poster { width: 54%; aspect-ratio: 2 / 3; border-radius: 10px; background-size: cover; background-position: center; background-color: #444; box-shadow: 0 18px 44px rgba(0,0,0,.5); }
+.rp-stars { font-size: 26px; letter-spacing: .08em; }
+.rp-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: 100%; }
+.rp-grid i { aspect-ratio: 2 / 3; border-radius: 6px; background-size: cover; background-position: center; background-color: #444; }
+.rp-slide.on .rp-grid i { animation: rpZoom .5s both; }
+.rp-end { display: flex; gap: 8px; z-index: 3; position: relative; }
+.rp-end button { border: 1px solid rgba(255,255,255,.6); background: none; color: #fff; border-radius: 8px; padding: 9px 14px; font-weight: 700; cursor: pointer; }
+@media (prefers-reduced-motion: reduce) {
+  .rp-slide, .rp-slide.on * { animation: none !important; transition: none !important; }
+}
+
+/* =================== NEON REDESIGN: black base, neon cards, pill buttons =================== */
+:root:root:root { --Y-on: #000; --P-on: #000; --G-on: #000; --B-on: #000; color-scheme: dark; --bg: #000; --surface: #141414; --line: #333; --text: #fff; --sub: #c9c9c9; --muted: #8c8c8c;
+  --pink: #3a1f2d; --red: #FF5C8A; --btn: #fff; --btn-text: #000; --focus: #EDE33A;
+  --Y: #EDE33A; --P: #EE6BB1; --G: #36E05C; --B: #4D8EF6; }
+body { background: #000; }
+.btn { border-radius: 999px; }
+.btn.ghost { border: 1.5px solid #fff; color: #fff; }
+input[type="text"], input[type="number"], input[type="date"], textarea, select { background: #121212; border-color: #333; border-radius: 16px; color: #fff; }
+input:focus, textarea:focus { border-color: #fff; box-shadow: none; }
+.drop { background: #0c0c0c; border-color: #3a3a3a; border-radius: 18px; }
+.drop.over { background: #1d1d1d; border-color: var(--Y); }
+.pzone { background: #000; border-color: #3a3a3a; border-radius: 14px; }
+.searchlink { background: var(--P); border-radius: 20px; color: var(--P-on); }
+.searchlink p { color: var(--P-on); }
+.searchlink a { background: #000; color: #fff; border-radius: 999px; }
+.tagsw { background: #141414; border: 1.5px solid #2c2c2c; border-radius: 18px; }
+.tagsw input { background: #3a3a3a; }
+.tagsw input:checked { background: var(--G); }
+.pgtabs button { border-radius: 999px; border: 1.5px solid #555; background: transparent; color: #fff; }
+.pgtabs button[aria-selected="true"] { background: var(--Y); color: var(--Y-on); border-color: var(--Y); }
+.pgtabs .pg-add { border-style: solid; }
+.pgtabs .pg-del { color: var(--P); border-color: var(--P); }
+.frame { border-radius: 18px; box-shadow: none; background: #1a1a1a; }
+.count.warn, .msg.err { color: var(--P); }
+.ai { background: var(--P); color: var(--P-on); border-radius: 22px; }
+.ai .hint, .ai .msg { color: inherit; opacity: .85; }
+.ai .btn { background: #000; color: #fff; border-color: #000; }
+.cand { background: rgba(0,0,0,.14); border: 0; border-radius: 999px; color: inherit; font-weight: 700; }
+.cand:hover { background: #000; color: #fff; }
+.caparea { background: var(--G); color: var(--G-on); border-radius: 22px; padding: 14px 16px; }
+.caparea .tagsw { background: transparent; border: 0; padding: 0; }
+.caparea .tagsw small, .caparea .hint, .caparea .msg { color: inherit; opacity: .75; }
+.caparea .tagsw input { background: rgba(0,0,0,.25); }
+.caparea .tagsw input:checked { background: #000; }
+.caparea .btn { background: #000; color: #fff; border-color: #000; }
+.caparea .btn.ghost { background: transparent; color: inherit; border-color: currentColor; }
+.caparea textarea { background: rgba(0,0,0,.1); border: 0; color: inherit; }
+.ratecard { background: var(--Y); color: var(--Y-on); border-radius: 22px; padding: 14px 16px; }
+.ratecard .label { color: inherit; }
+.ratecard .hint { color: inherit; opacity: .7; }
+.ratecard .starpick { --star: var(--Y-on) !important; }
+.ratecard .starpick .s .b { color: currentColor; opacity: .2; }
+.ratecard .starrow output { font-size: 40px; letter-spacing: -0.03em; }
+.panel > h2, .h2row { display: none; }
+.skipped { background: #141414; border-radius: 18px; }
+.mp-row { background: #141414; border-color: #2c2c2c; border-radius: 14px; }
+.thumb { border-radius: 10px; border-color: #333; background-color: #141414; }
+.custom { border-color: #444; color: #ccc; }
+body.fit .panel { border-color: #2c2c2c; border-radius: 22px; }
+.mini { background: #000; border-bottom-color: #222; }
+.ask-box { background: #111; border-color: #333; border-radius: 22px; }
+.overlay { background: rgba(0,0,0,.78); }
+/* tickets */
+.tix { display: grid; gap: 12px; }
+.ticket { position: relative; display: flex; border-radius: 18px; overflow: hidden; color: var(--on); background: var(--tc); min-height: 136px; margin-bottom: 12px; }
+.tix .ticket { margin-bottom: 0; }
+.ticket::before, .ticket::after { content: ""; position: absolute; left: 106px; width: 22px; height: 22px; border-radius: 50%; background: #000; transform: translateX(-50%); z-index: 1; }
+.ticket::before { top: -11px; } .ticket::after { bottom: -11px; }
+.tk-stub { width: 106px; flex: none; padding: 12px; display: flex; align-items: center; justify-content: center; border-right: 2px dashed var(--perf); }
+.tk-stub .pt { width: 78px; height: 112px; border-radius: 6px; background-color: rgba(0,0,0,.2); background-size: cover; background-position: center; box-shadow: 0 4px 12px rgba(0,0,0,.3); }
+.tk-body { flex: 1; min-width: 0; padding: 12px 14px 12px 18px; display: flex; flex-direction: column; gap: 3px; }
+.tk-kick { font-size: 10px; font-weight: 800; letter-spacing: .18em; opacity: .7; }
+.tk-title { font-size: 17px; font-weight: 900; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; letter-spacing: -0.01em; }
+.tk-meta { display: flex; gap: 16px; margin-top: 3px; }
+.tk-meta small { display: block; font-size: 10px; font-weight: 700; opacity: .7; letter-spacing: .04em; }
+.tk-meta b { display: block; font-size: 14px; font-weight: 800; }
+.tk-rv { font-size: 12px; opacity: .85; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px; }
+.tk-acts { display: flex; gap: 6px; margin-top: auto; padding-top: 8px; }
+.tk-acts button { height: 30px; padding: 0 13px; border-radius: 999px; font: inherit; font-size: 12px; font-weight: 800; cursor: pointer; border: 1.5px solid currentColor; background: transparent; color: inherit; }
+.tk-acts button.main { background: var(--on); color: var(--tc); border-color: var(--on); }
+.cal-side .ticket:first-child { margin-top: 0; }
+.hdot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: currentColor; margin-right: 6px; vertical-align: middle; }
+
+/* editor header: ← title, skip pill, step chips */
+header.top { background: #000; border-bottom: 0; }
+header.top .bar { padding: 14px 20px 4px; gap: 10px; }
+.back { border: 0; background: none; color: #fff; font-size: 26px; line-height: 1; cursor: pointer; padding: 0 4px 3px 0; }
+#hdrTitle { font-size: 22px; font-weight: 900; letter-spacing: -0.02em; margin: 0; }
+#hdrRight { margin-left: auto; }
+#hdrRight button { border: 1.5px solid #fff; background: none; color: #fff; border-radius: 999px; padding: 5px 13px; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+header.top .steps { max-width: 1240px; margin: 0 auto; padding: 6px 20px 10px; display: flex; gap: 6px; list-style: none; flex-wrap: wrap; }
+header.top .steps button { border-radius: 999px; border: 1.5px solid #555; background: transparent; color: #fff; font-size: 12.5px; font-weight: 700; padding: 4px 12px; cursor: pointer; }
+header.top .steps button.done { background: var(--G); color: var(--G-on); border-color: var(--G); }
+header.top .steps button[aria-current="step"] { background: #fff; color: #000; border-color: #fff; }
+body.noeditor header.top { display: none; }
+
+/* home / archive / recap / profile screens */
+main.wide { max-width: 640px; padding: 22px 20px calc(110px + env(safe-area-inset-bottom, 0px)); }
+.scr-h { display: flex; align-items: center; gap: 10px; margin: 4px 0 16px; }
+.scr-h h2 { font-size: 24px; font-weight: 900; letter-spacing: -0.02em; margin: 0; }
+.scr-h .r { margin-left: auto; }
+.ncard { border-radius: 24px; padding: 16px 18px; color: #000; position: relative; overflow: hidden; border: 0; text-align: left; font: inherit; width: 100%; display: block; }
+button.ncard { cursor: pointer; }
+.ncard.y { background: var(--Y); color: var(--Y-on); } .ncard.p { background: var(--P); color: var(--P-on); } .ncard.g { background: var(--G); color: var(--G-on); } .ncard.b { background: var(--B); color: var(--B-on); }
+.ncard .ct { display: block; font-size: 20px; font-weight: 900; letter-spacing: -0.02em; line-height: 1.15; }
+.ncard .cs { display: block; font-size: 12.5px; margin-top: 4px; opacity: .85; }
+.ncard:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.home-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+.home-col { display: flex; flex-direction: column; gap: 12px; }
+.track { margin-top: 14px; height: 30px; border-radius: 999px; background: #000; position: relative; display: flex; align-items: center; justify-content: space-between; padding: 0 9px; }
+.track .fill { position: absolute; left: 4px; top: 4px; bottom: 4px; border-radius: 999px; background: #fff; }
+.track i { position: relative; width: 9px; height: 9px; border-radius: 50%; background: #fff; }
+.track i.on { background: #000; }
+.wpill { display: flex; align-items: center; justify-content: space-between; width: 100%; height: 50px; border-radius: 999px; background: #fff; color: #000; border: 0; font: inherit; font-weight: 700; font-size: 15px; padding: 0 22px; cursor: pointer; margin-top: 12px; }
+.chiprow { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; }
+.nchip { height: 32px; padding: 0 14px; border-radius: 999px; border: 1.5px solid #555; background: transparent; color: #fff; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.nchip[aria-selected="true"], .nchip.on { background: #fff; color: #000; border-color: #fff; }
+.tabbar { position: fixed; left: 50%; transform: translateX(-50%); bottom: 0; width: min(640px, 100%); height: calc(68px + env(safe-area-inset-bottom, 0px)); padding-bottom: env(safe-area-inset-bottom, 0px);
+  background: #000; border-top: 1px solid #222; display: none; align-items: center; justify-content: space-around; z-index: 40; }
+body.noeditor .tabbar { display: flex; }
+.tabbar button { border: 0; background: none; color: #fff; height: 38px; min-width: 44px; border-radius: 999px; display: flex; align-items: center; gap: 6px; padding: 0 14px; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.tabbar button span { display: none; }
+.tabbar button[aria-current="page"] { background: #fff; color: #000; }
+.tabbar button[aria-current="page"] span { display: inline; }
+.tabbar svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.8; }
+.rec { background: #121212; border-color: #2c2c2c; border-radius: 20px; }
+.rec .meta { color: var(--muted); }
+.rec .rv { color: #ccc; }
+.empty { background: #121212; border-radius: 20px; color: #bbb; }
+.cal { border: 0; gap: 5px; }
+.cal .dow { background: none; border: 0; color: #777; }
+.cal .day { border: 0; border-radius: 8px; background: #1b1b1b; }
+.cal .day.out { background: transparent; }
+.cal .day.today { background: #fff; }
+.cal .day.today .dn b { background: none; color: #000; padding: 0; }
+.cal .dn { color: #ddd; }
+.cal .dfill { border-radius: 8px; }
+.cal .dfill[aria-pressed="true"] { box-shadow: inset 0 0 0 3px var(--P); }
+.legend { color: #888; }
+.detail { background: #121212; border: 1.5px solid #2c2c2c; border-radius: 20px; align-items: center; }
+.detail .btn.small { background: var(--G); color: #000; border-color: var(--G); }
+.top5 li { background: transparent; border: 1.5px solid #333; border-radius: 18px; }
+.rhero .kick { display: block; font-size: 12px; font-weight: 800; letter-spacing: .14em; }
+.rhero .big { display: block; font-size: 34px; font-weight: 900; letter-spacing: -0.03em; line-height: 1.05; margin-top: 10px; }
+.rhero .chs { display: flex; gap: 6px; margin-top: 14px; flex-wrap: wrap; }
+.rhero .chs span { background: #000; color: #fff; border-radius: 999px; padding: 4px 12px; font-size: 12.5px; font-weight: 700; }
+.burst { position: absolute; right: 14px; top: 14px; }
+.rk-row { display: flex; align-items: center; gap: 12px; border: 1.5px solid #333; border-radius: 18px; padding: 9px 12px; margin-bottom: 8px; cursor: pointer; background: none; color: #fff; width: 100%; font: inherit; text-align: left; }
+.rk-row .rk { width: 30px; height: 30px; border-radius: 50%; color: #000; font-weight: 900; display: flex; align-items: center; justify-content: center; flex: none; }
+.rk-row .pt { width: 32px; height: 46px; border-radius: 5px; background-size: cover; background-position: center; background-color: #333; flex: none; }
+.rk-row b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14.5px; }
+.rk-row .sc { color: var(--Y); font-weight: 800; font-size: 13.5px; }
+.wk { display: flex; align-items: flex-end; gap: 14px; height: 74px; margin-top: 12px; }
+.wk i { flex: 1; border-radius: 8px 8px 0 0; background: rgba(0,0,0,.25); min-height: 4px; }
+.wk i.max { background: #000; }
+.wk-x { display: flex; gap: 14px; font-size: 11px; margin-top: 4px; }
+.wk-x span { flex: 1; text-align: center; }
+.mpick { display: flex; gap: 6px; align-items: center; margin-bottom: 14px; }
+.mpick select { height: 34px; border-radius: 999px; padding: 0 12px; font-size: 13px; font-weight: 700; background: #000; border: 1.5px solid #555; color: #fff; }
+.hilo2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+
+/* the document never scrolls (no white bounce past the app); body is the scroll area and stops at its edges */
+html { height: 100%; overflow: hidden; background: #000; overscroll-behavior: none; }
+body { height: 100%; overflow-x: hidden; overflow-y: auto; overscroll-behavior: none; -webkit-overflow-scrolling: touch; }
+/* home: exactly one screen, no scroll */
+body.homefit { overflow: hidden; height: 100%; overscroll-behavior: none; }
+body.homefit main.wide { display: flex; flex-direction: column; height: 100vh; height: 100dvh; padding-top: 18px; padding-bottom: calc(80px + env(safe-area-inset-bottom, 0px)); }
+body.homefit #panel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+body.homefit .home-grid { flex: 1; min-height: 0; }
+body.homefit .home-col { min-height: 0; }
+body.homefit #hRecent { min-height: 0 !important; }
+#hRecent { display: flex; flex-direction: column; }
+body.homefit .ncard { overflow: hidden; }
+body.homefit .wpill { flex: none; }
+
+/* compact image bar */
+.drop.imgadd { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; text-align: left; border-radius: 16px; position: relative; }
+.imgadd .ia-main { flex: 1; min-width: 140px; display: flex; align-items: center; gap: 10px; }
+.imgadd .ia-hint { font-size: 13px; color: var(--muted); }
+.imgadd .pzone { margin: 0; flex: 1; min-height: 38px; padding: 8px 10px; font-size: 13px; }
+.imgadd .ia-btns { display: flex; gap: 6px; flex: none; }
+.ia-btn { height: 34px; padding: 0 13px; border-radius: 999px; border: 1.5px solid #fff; background: transparent; color: #fff; font: inherit; font-size: 13px; font-weight: 700;
+  display: inline-flex; align-items: center; justify-content: center; text-decoration: none; cursor: pointer; white-space: nowrap; }
+.ia-btn:hover { background: #fff; color: #000; }
+.imgadd input[type="file"] { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.imgadd .thumb.poster { width: 42px; margin: 0; flex: none; border-radius: 6px; }
+.imgadd .thumb.poster button { width: 18px; height: 18px; top: -6px; right: -6px; font-size: 11px; }
+@media (hover: none), (max-width: 900px) {
+  .imgadd .ia-hint { display: none; }
+  .imgadd .ia-main { flex-basis: 100%; }
+  .imgadd .ia-btns { width: 100%; }
+  .imgadd .ia-btns > * { flex: 1; }
+}
+
+/* splash */
+.splash { position: fixed; inset: 0; z-index: 300; background: #000; overflow: hidden; display: flex; justify-content: center; }
+.splash.off { display: none; }
+.sp-inner { position: relative; width: min(560px, 100%); height: 100%; display: flex; flex-direction: column; padding-bottom: calc(30px + env(safe-area-inset-bottom, 0px)); }
+.sp-inner svg { position: absolute; left: 0; top: 0; width: 100%; height: 68%; animation: spFade 1.2s ease both; }
+.sp-text { position: relative; margin: 22px 26px 0; flex: none; }
+.sp-kick { font-size: 13px; font-weight: 800; letter-spacing: .22em; color: var(--Y); }
+.sp-title { font-size: clamp(34px, 8vw, 46px); font-weight: 900; line-height: 1.1; letter-spacing: -0.03em; margin-top: 10px; }
+.sp-sub { font-size: 14px; color: #aaa; margin-top: 12px; }
+.sp-go { position: relative; flex: none; margin: 26px 26px 0; width: calc(100% - 52px); height: 54px; border-radius: 999px; background: #fff; color: #000; border: 0; font: inherit; font-size: 16px; font-weight: 800; cursor: pointer; }
+.sp-text > *, .sp-go { opacity: 0; transform: translateY(28px); animation: spUp .8s cubic-bezier(.2,.8,.2,1) forwards; }
+.sp-text .sp-kick { animation-delay: .3s; } .sp-text .sp-title { animation-delay: .45s; } .sp-text .sp-sub { animation-delay: .6s; } .sp-go { animation-delay: .8s; }
+@keyframes spUp { to { opacity: 1; transform: none; } }
+@keyframes spFade { from { opacity: 0; transform: scale(.92); } to { opacity: 1; transform: none; } }
+.reels { position: relative; flex: 1; min-height: 0; margin: 0 -25%; padding: 40px 0; overflow: hidden; display: flex; flex-direction: column; justify-content: center; gap: clamp(12px, 3vh, 24px); animation: spFade 1.2s ease both; }
+.reel { position: relative; flex: none; height: clamp(78px, 15vh, 132px); background: #141414; overflow: hidden; box-shadow: 0 12px 30px rgba(0,0,0,.6); }
+.reel:nth-child(1) { transform: rotate(-8deg); }
+.reel:nth-child(2) { transform: rotate(5deg); }
+.reel:nth-child(3) { transform: rotate(-3deg); }
+.reel::before, .reel::after { content: ""; position: absolute; left: 0; right: 0; height: 11px; z-index: 2;
+  background: repeating-linear-gradient(90deg, transparent 0 9px, #EDEDED 9px 21px, transparent 21px 30px); }
+.reel::before { top: 6px; } .reel::after { bottom: 6px; }
+.reel-run { position: absolute; top: 22px; bottom: 22px; left: 0; display: flex; width: max-content; animation: reelL 80s linear infinite; }
+.reel:nth-child(2) .reel-run { animation-name: reelR; animation-duration: 100s; }
+.reel:nth-child(3) .reel-run { animation-duration: 120s; }
+.frm { width: 128px; height: 100%; flex: none; margin-right: 10px; border-radius: 3px; background-size: cover; background-position: center; }
+@keyframes reelL { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+@keyframes reelR { from { transform: translateX(-50%); } to { transform: translateX(0); } }
+@media (prefers-reduced-motion: reduce) { .reel-run, .reels { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .sp-text > *, .sp-go, .sp-inner svg { animation: none; opacity: 1; transform: none; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="bar"><button type="button" class="back" id="hdrBack" aria-label="홈으로">←</button><h1 id="hdrTitle">표지</h1><span id="hdrRight"></span></div>
+  <ol class="steps" id="steps" aria-label="단계"></ol>
+</header>
+
+<main id="main">
+  <div class="mini" id="mini"><div class="frame mbig" id="miniBig" role="button" tabindex="0" aria-label="큰 미리보기로 이동"></div><div class="mside"><b id="miniTitle"></b><span id="miniCount"></span></div></div>
+  <section class="panel" id="panel"></section>
+  <aside class="preview" id="previewPane" aria-label="카드뉴스 미리보기">
+    <div class="pv-head"><b id="pvTitle">미리보기</b><span id="pvCount"></span></div>
+    <div class="stage"><div class="frame" id="bigFrame"></div></div>
+    <div class="pv-tools" id="pvTools"></div>
+    <div class="tagwrap" id="tagWrap"></div>
+    <div class="save-row">
+      <button class="btn ghost" id="saveOne" type="button">현재 장 PNG</button>
+      <button class="btn ghost" id="saveAll" type="button">전체 ZIP</button>
+      <button class="btn full" id="saveArch" type="button" hidden>보관함에 저장</button>
+    </div>
+    <p class="msg" id="saveMsg" role="status"></p>
+  </aside>
+  <div class="side-acts" id="sideActs"></div>
+  <div class="nav-slot" id="navSlot"></div>
+</main>
+
+<nav class="tabbar" id="tabbar" aria-label="메뉴"></nav>
+<div class="splash" id="splash" role="dialog" aria-label="필름로그 시작">
+  <div class="sp-inner">
+    <div class="reels" id="spReels" aria-hidden="true"></div>
+    <div class="sp-text"><div class="sp-kick">FILM LOG</div><div class="sp-title">오늘 본 영화,<br>카드 한 세트로</div><div class="sp-sub">포스터와 감상만 쓰면 인스타 카드뉴스 완성</div></div>
+    <button type="button" class="sp-go" id="spGo">기록 시작하기</button>
+  </div>
+</div>
+<div id="host" aria-hidden="true"></div>
+<div id="actHome" hidden></div>
+<div class="overlay" id="overlay" role="alert">이미지 만드는 중…</div>
+<div class="modal" id="askNew"></div>
+<div class="replay" id="replay" role="dialog" aria-modal="true" aria-label="월간 리플레이"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+(() => {
+"use strict";
+
+/* ================= state ================= */
+const PRESETS = [
+  { name: "민트", hex: "#3DDBC4" }, { name: "초록", hex: "#1DB44C" }, { name: "빨강", hex: "#D8121C" },
+  { name: "주황", hex: "#F07C2E" }, { name: "파랑", hex: "#2F6BDB" }, { name: "보라", hex: "#7B5BE0" },
+  { name: "분홍", hex: "#E7568A" }, { name: "갈색", hex: "#7A4A35" }
+];
+const pad2 = n => String(n).padStart(2, "0");
+const localDate = (d = new Date()) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+const today = () => localDate();
+const TAG_ALL = () => ({ cover: true, memo: true, scene: true, rating: true });
+const blank = () => ({ color: "#3DDBC4", handle: "", coverTitle: "", movieTitle: "",
+  memoOn: true, memo: "", memoTexts: [""], memoPos: {}, memoScale: {}, sceneText: "", rating: 4, date: today(), review: "",
+  tagOn: TAG_ALL(), captionOn: true, caption: "", goal: 8 });
+const DRAFT_KEY = "filmlog-draft-v2";
+let S = blank();
+try { const d = JSON.parse(localStorage.getItem(DRAFT_KEY) || "null"); if (d) S = Object.assign(S, d); } catch (e) {}
+if (!S.memoPos || typeof S.memoPos !== "object") S.memoPos = {};
+if (!S.memoScale || typeof S.memoScale !== "object") S.memoScale = {};
+if (!Array.isArray(S.memoTexts) || !S.memoTexts.length) S.memoTexts = [S.memo || ""];
+// images: { url, blob?, id?, ratio }
+let IMG = { poster: null, stills: [], memoPhotos: [] };
+let posterColors = [];
+let recId = null;            // archive record being edited
+let step = 6;                // 0..3 = steps, 4 = archive
+let memoPage = 0;
+let archView = "list", calMonth = today().slice(0, 7), calSel = null, recapMonth = today().slice(0, 7);
+
+const STEPS = ["① 표지", "② 메모", "③ 가장 좋았던 장면", "④ 별점 및 한줄평"];
+const STEP_CARD = ["cover", "memo:0", "scene", "rating"];
+const NAMES = ["표지", "메모", "가장 좋았던 장면", "별점 및 한줄평"];
+
+/* ================= helpers ================= */
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+let prefsRef = null, prefsT = 0;
+function saveDraft() {
+  S._t = Date.now();
+  try { localStorage.setItem(DRAFT_KEY, JSON.stringify(S)); } catch (e) {}
+  // also keep it with the person's account, so the same phone (or another) opens where they left off
+  if (prefsRef) { clearTimeout(prefsT); prefsT = setTimeout(() => {
+    prefsRef.set({ handle: S.handle || "", goal: +S.goal || 8, draft: JSON.stringify(S), at: S._t }).catch(() => {});
+  }, 1500); }
+}
+function hexToRgb(h) { h = h.replace("#", ""); if (h.length === 3) h = h.split("").map(c => c + c).join(""); const n = parseInt(h, 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
+function rgbToHsl([r, g, b]) { r /= 255; g /= 255; b /= 255; const mx = Math.max(r, g, b), mn = Math.min(r, g, b); let h = 0, s = 0; const l = (mx + mn) / 2;
+  if (mx !== mn) { const d = mx - mn; s = l > .5 ? d / (2 - mx - mn) : d / (mx + mn);
+    h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h /= 6; }
+  return [h * 360, s * 100, l * 100]; }
+const hsl = (h, s, l) => `hsl(${h.toFixed(1)}, ${Math.max(0, Math.min(100, s)).toFixed(1)}%, ${Math.max(0, Math.min(100, l)).toFixed(1)}%)`;
+function lum([r, g, b]) { const f = v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }; return .2126 * f(r) + .7152 * f(g) + .0722 * f(b); }
+function palette(hex) {
+  const rgb = hexToRgb(hex), [h, s, l] = rgbToHsl(rgb), L = lum(rgb);
+  return { acc: hex, on: L > .45 ? "#1E1E1E" : "#FFFFFF",
+    soft: hsl(h, Math.min(s, 70), 94), light: hsl(h, Math.min(s, 80), 80),
+    strong: L > .45 ? hsl(h, s, Math.min(l, 42)) : hex,
+    onDark: L < .08 ? hsl(h, Math.min(s, 80), 70) : hex };
+}
+const fmtDate = d => d ? d.replace(/-/g, ".") : "";
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const cut = (s, n) => { s = String(s || ""); return s.length > n ? s.slice(0, n - 1) + "…" : s; };
+function stars(v) {
+  let h = "";
+  for (let i = 0; i < 5; i++) { const pct = Math.max(0, Math.min(1, v - i)) * 100;
+    h += `<span class="st"><span class="b">★</span><span class="f" style="width:${pct}%">★</span></span>`; }
+  return `<span class="stars">${h}</span>`;
+}
+const bg = url => url ? `background-image:url('${url}')` : "";
+const baseKey = k => String(k).split(":")[0];
+
+/* ================= still layout (no cropping) ================= */
+function compositions(n) {
+  const out = [];
+  (function rec(left, acc) { if (!left) { out.push(acc); return; } for (let k = 1; k <= Math.min(2, left); k++) rec(left - k, acc.concat(k)); })(n, []);
+  return out;
+}
+function layoutStills(ratios, X, Y, W, H, gap = 24) {
+  let best = null;
+  for (const comp of compositions(ratios.length)) {
+    let idx = 0, total = 0; const rows = [];
+    for (const k of comp) {
+      const rs = ratios.slice(idx, idx + k); idx += k;
+      const h = (W - gap * (k - 1)) / rs.reduce((a, b) => a + b, 0);
+      rows.push({ rs, h }); total += h;
+    }
+    total += gap * (rows.length - 1);
+    const s = Math.min(1, H / total);
+    let area = 0; rows.forEach(r => r.rs.forEach(q => area += (r.h * s) * (r.h * s * q)));
+    area *= 1 - .06 * (rows.length - 1);
+    if (!best || area > best.area + 1) best = { rows, s, total, area };
+  }
+  const { rows, s, total } = best, rects = [];
+  let y = Y + (H - total * s) / 2;
+  for (const r of rows) {
+    const h = r.h * s, rowW = r.rs.reduce((a, q) => a + q * h, 0) + gap * s * (r.rs.length - 1);
+    let x = X + (W - rowW) / 2;
+    for (const q of r.rs) { rects.push([x, y, q * h, h]); x += q * h + gap * s; }
+    y += h + gap * s;
+  }
+  return rects;
+}
+
+/* ================= memo pagination =================
+   Paragraphs (split by a blank line) and memo photos become boxes.
+   Boxes are stacked from the top; whatever does not fit moves to the next
+   memo page. A box the person dragged keeps its own position. */
+const MEMO_TOP = 290, MEMO_H = 1210 - 290, MEMO_GAP = 34;
+const textUnits = s => [...s].reduce((a, c) => a + (/[\u0000-\u00ff]/.test(c) ? .55 : 1), 0);
+/* measure a memo box with the real font so pages fill up properly */
+const hCache = new Map(); let measurer = null;
+function estH(t) {
+  if (hCache.has(t)) return hCache.get(t);
+  if (!measurer) {
+    measurer = document.createElement("div"); measurer.className = "cn"; measurer.setAttribute("aria-hidden", "true");
+    measurer.style.cssText = "position:absolute;left:-99999px;top:0;height:auto;visibility:hidden";
+    measurer.innerHTML = '<div class="b-box" style="position:static;width:max-content;max-width:900px;font-size:36px"></div>';
+    document.body.appendChild(measurer);
+  }
+  const box = measurer.firstChild; box.textContent = t;
+  let h = box.offsetHeight;
+  if (!h) { const lines = t.split("\n").reduce((a, l) => a + Math.max(1, Math.ceil(textUnits(l) / 22)), 0); h = lines * 58.4 + 70; }
+  hCache.set(t, h); return h;
+}
+function splitLong(p) {
+  if (estH(p) <= MEMO_H) return [p];
+  const parts = p.split(/(?<=[.!?…。])\s+|\n/).filter(Boolean), out = []; let cur = "";
+  for (let s of parts) {
+    while (estH(s) > MEMO_H) { // a single huge sentence: hard cut
+      const n = Math.floor(20.5 * 13); out.push(cur ? cur : s.slice(0, n)); if (cur) { cur = ""; continue; } s = s.slice(n);
+    }
+    const next = cur ? cur + " " + s : s;
+    if (estH(next) > MEMO_H) { out.push(cur); cur = s; } else cur = next;
+  }
+  if (cur) out.push(cur);
+  return out;
+}
+const PH_W = { s: 300, m: 440, l: 600 };
+const newUid = () => Math.random().toString(36).slice(2, 9);
+function photoDims(ph) { const r = ph.ratio || 1.5; let w = PH_W[ph.size] || PH_W.m, h = w / r; if (h > 640) { h = 640; w = h * r; } return { w: Math.round(w), h: Math.round(h) }; }
+const memoTextsOf = st => Array.isArray(st.memoTexts) && st.memoTexts.length ? st.memoTexts : [st.memo || ""];
+function syncMemo() { S.memo = S.memoTexts.map(t => t.trim()).filter(Boolean).join("\n\n"); }
+/* one card per memo page the person added; boxes shrink a little if a page holds too much text */
+function memoPages(st = S, img = IMG) {
+  (img.memoPhotos || []).forEach(ph => { if (!ph.uid) ph.uid = ph.id || newUid(); });
+  const texts = memoTextsOf(st), photos = img.memoPhotos || [], last = texts.length - 1;
+  return texts.map((t, pi) => {
+    const paras = (t || "").split(/\n\s*\n/).map(x => x.trim()).filter(Boolean);
+    const mine = photos.filter(ph => clamp(ph.page || 0, 0, last) === pi);
+    const src = paras.length ? paras : (mine.length ? [] : ["메모 입력"]);
+    const items = src.map((p, i) => ({ id: `g${pi}p${i}`, type: "text", text: p, h: estH(p) }));
+    const total = items.reduce((a, it) => a + it.h, 0) + MEMO_GAP * Math.max(0, items.length - 1);
+    const fk = total > MEMO_H ? Math.max(.5, MEMO_H / total) : 1;
+    let y = MEMO_TOP;
+    items.forEach(it => { it.fk = fk; it.y = y; it.x = 540; y += (it.h + MEMO_GAP) * fk; });
+    // photos start below the lowest text box, counting boxes the person moved
+    const pos = st.memoPos || {};
+    let cursor = items.length ? Math.max(...items.map(it => (pos[it.id] ? pos[it.id].y : it.y) + it.h * it.fk)) + MEMO_GAP : MEMO_TOP;
+    mine.forEach((ph, k) => {
+      const d = photoDims(ph), boxH = d.h + 30;
+      let x = 540, py;
+      if (cursor + boxH <= MEMO_TOP + MEMO_H) { py = cursor; cursor += boxH + 24; }
+      else { py = Math.max(MEMO_TOP, MEMO_TOP + MEMO_H - boxH - (k % 4) * 60); x = 540 + (k % 2 ? 110 : -110); }
+      items.push({ id: "ph_" + ph.uid, type: "img", url: ph.url, w: d.w, ih: d.h, h: boxH, x, y: py });
+    });
+    return items;
+  });
+}
+const splitParas = t => (t || "").split(/\n\s*\n/).map(x => x.trim()).filter(Boolean);
+/* old paragraph i -> new index (or -1 if it was removed): unchanged ones match by text, edited ones by order */
+function matchParas(a, b) {
+  const map = a.map(() => -1), used = new Set(); let last = -1;
+  a.forEach((t, i) => { for (let j = last + 1; j < b.length; j++) if (b[j] === t && !used.has(j)) { map[i] = j; used.add(j); last = j; break; } });
+  for (let i = 0; i < a.length;) {
+    if (map[i] !== -1) { i++; continue; }
+    let k = i; while (k < a.length && map[k] === -1) k++;
+    const lo = i === 0 ? 0 : map[i - 1] + 1, hi = k < a.length ? map[k] : b.length, free = [];
+    for (let j = lo; j < hi; j++) if (!used.has(j)) free.push(j);
+    for (let t = 0; t < k - i && t < free.length; t++) { map[i + t] = free[t]; used.add(free[t]); }
+    i = k;
+  }
+  return map;
+}
+function keepMemoPlaces(pi, beforeT, afterT, oldItems) {
+  const a = splitParas(beforeT), b = splitParas(afterT);
+  if (a.length === b.length && a.every((t, i) => t === b[i])) return;
+  const map = matchParas(a, b), pre = `g${pi}p`;
+  const remap = o => { const n = {}; Object.entries(o || {}).forEach(([k, v]) => { if (!k.startsWith(pre)) { n[k] = v; return; } const j = map[+k.slice(pre.length)]; if (j >= 0) n[pre + j] = v; }); return n; };
+  S.memoPos = remap(S.memoPos); S.memoScale = remap(S.memoScale);
+  if (b.length < a.length) {      // a box went away: pin everything else where it stands now
+    oldItems.forEach(it => {
+      if (it.type === "text") { const j = map[+it.id.slice(pre.length)]; if (j >= 0 && !S.memoPos[pre + j]) S.memoPos[pre + j] = { x: it.x, y: Math.round(it.y) }; }
+      else if (!S.memoPos[it.id]) S.memoPos[it.id] = { x: it.x, y: Math.round(it.y) };
+    });
+  }
+}
+function memoOverflow(pi = memoPage) { const pg = memoPages()[pi] || []; return pg.some(it => it.fk && it.fk < 1); }
+
+/* ================= card template ================= */
+function cardList(st = S, img = IMG) {
+  const list = [{ key: "cover", label: "표지" }];
+  if (st.memoOn) { const n = memoPages(st, img).length; for (let i = 0; i < n; i++) list.push({ key: "memo:" + i, label: n > 1 ? `메모 ${i + 1}번째 장` : "메모" }); }
+  list.push({ key: "scene", label: "가장 좋았던 장면" }, { key: "rating", label: "별점 및 한줄평" });
+  return list;
+}
+function varsStyle(st) {
+  const p = palette(st.color);
+  return `--acc:${p.acc};--on:${p.on};--acc-soft:${p.soft};--acc-light:${p.light};--acc-strong:${p.strong};--acc-ondark:${p.onDark};`;
+}
+function renderCard(key, st = S, img = IMG) {
+  const title = (st.movieTitle || "").trim(), titleOr = title || "영화 제목";
+  const lines = (st.coverTitle || "").split("\n").map(s => s.trim()).filter(Boolean);
+  const handle = (st.handle || "").trim().replace(/^@/, "");
+  const poster = img.poster && img.poster.url;
+  const base = baseKey(key);
+  let inner = "";
+  if (base === "cover") {
+    const ls = lines.length ? lines : [titleOr];
+    const fs = ls.length <= 2 ? 112 : ls.length === 3 ? 96 : 80;
+    const tl = ls.map((t, i) => `<div style="${i === ls.length - 1 && ls.length > 1 ? "color:var(--acc-ondark)" : ""}">${esc(t)}</div>`).join("");
+    const titleH = ls.length * fs * 1.24;
+    inner = `<div class="abs img ${poster ? "" : "ph"}" style="inset:0;${bg(poster)}">${poster ? "" : "포스터 이미지"}</div>
+      <div class="b-shade"></div>
+      ${lines.length ? `<div class="b-sub" style="bottom:${150 + titleH + 36}px">${esc(titleOr)}</div>` : ""}
+      <div class="b-title" style="font-size:${fs}px">${tl}</div>`;
+  } else if (base === "memo") {
+    const pages = memoPages(st, img), pi = clamp(+(String(key).split(":")[1] || 0), 0, pages.length - 1);
+    const pos = st.memoPos || {}, scl = st.memoScale || {};
+    const items = pages[pi].map(it => {
+      const p = pos[it.id], x = p ? clamp(p.x, 80, 1000) : (it.x || 540), y = p ? clamp(p.y, 0, 1290) : it.y;
+      const k = clamp(+scl[it.id] || 1, .4, 2.2);
+      if (it.type === "img") return `<div class="b-photo m-item" data-item="${it.id}" data-k="${k}" data-w="${it.w}" data-h="${it.ih}" style="left:${x.toFixed(1)}px;top:${y.toFixed(1)}px"><div class="fitimg" style="width:${(it.w * k).toFixed(1)}px;height:${(it.ih * k).toFixed(1)}px;${bg(it.url)}"></div></div>`;
+      const fk = it.fk || 1;
+      return `<div class="b-box m-item" data-item="${it.id}" data-k="${k}" data-fk="${fk}" style="left:${x.toFixed(1)}px;top:${y.toFixed(1)}px;font-size:${(36 * k * fk).toFixed(1)}px">${esc(it.text)}</div>`;
+    }).join("");
+    inner = `<div class="b-page"></div><div class="b-head"><span class="hl">메모</span></div>
+      ${pages.length > 1 ? `<div class="b-pgno">${pi + 1} / ${pages.length}</div>` : ""}${items}`;
+  } else if (base === "scene") {
+    const text = st.sceneText || "짧은 설명 입력";
+    const estLines = text.split("\n").reduce((a, l) => a + Math.max(1, Math.ceil(l.length / 22)), 0);
+    const capH = Math.min(300, estLines * 56 + 58);
+    const top = 268, bottom = 1350 - 140 - capH - 40;
+    const shots = img.stills.length ? img.stills : [{ ratio: 16 / 9 }, { ratio: 16 / 9 }];
+    const rects = layoutStills(shots.map(s => s.ratio || 16 / 9), 90, top, 900, bottom - top);
+    const boxes = rects.map((r, i) => { const u = shots[i].url;
+      return `<div class="b-shot fitimg ${u ? "" : "ph"}" style="left:${r[0].toFixed(1)}px;top:${r[1].toFixed(1)}px;width:${r[2].toFixed(1)}px;height:${r[3].toFixed(1)}px;${bg(u)}">${u ? "" : "스틸컷 " + (i + 1)}</div>`; }).join("");
+    inner = `<div class="b-page"></div><div class="b-head"><span class="hl">가장 좋았던 장면</span></div>
+      ${boxes}<div class="b-cap" data-fit="24">${esc(text)}</div>`;
+  } else if (base === "rating") {
+    inner = `<div class="b-page"></div><div class="b-head"><span class="hl">별점 및 한줄평</span></div>
+      <div class="b-poster img ${poster ? "" : "ph"}" style="${bg(poster)}">${poster ? "" : "포스터"}</div>
+      <div class="b-info">
+        <div class="t" data-fit="34">${esc(titleOr)}</div>
+        <div>${stars(+st.rating)}</div>
+        <div class="sc">${(+st.rating).toFixed(1)} <small>/ 5</small></div>
+        <div class="dt">${esc(fmtDate(st.date))} 감상</div>
+      </div>
+      <div class="b-call" data-fit="40">${esc(st.review || "한줄평 입력")}</div>`;
+  }
+  const tag = handle && !(st.tagOn && st.tagOn[base] === false) ? `<div class="b-tag">${esc(handle)}</div>` : "";
+  return `<div class="cn" style="${varsStyle(st)}">${inner}${tag}</div>`;
+}
+
+/* ================= preview ================= */
+function fitText(root) {
+  root.querySelectorAll("[data-fit]").forEach(el => {
+    el.style.fontSize = "";
+    let fs = parseFloat(getComputedStyle(el).fontSize), guard = 40;
+    const min = +el.dataset.fit;
+    while (el.scrollHeight > el.clientHeight + 8 && fs > min && guard--) { fs -= 2; el.style.fontSize = fs + "px"; }
+  });
+}
+function fit(frame) {
+  const cn = frame.querySelector(".cn"); if (!cn) return;
+  cn.style.transform = `scale(${(frame.clientWidth || 1) / 1080})`; fitText(cn);
+}
+function stepCard() {
+  const list = cardList();
+  if (step === 1) {
+    const n = list.filter(c => baseKey(c.key) === "memo").length;
+    if (n) memoPage = clamp(memoPage, 0, n - 1);
+  }
+  const key = step === 1 ? "memo:" + memoPage : STEP_CARD[step];
+  const idx = list.findIndex(c => c.key === key);
+  return { key, list, idx, label: idx >= 0 ? list[idx].label : NAMES[step] };
+}
+/* on laptops the author switch, 이전/다음 and save buttons sit under the form (outside its scroll box)
+   so the preview can use the full height; on phones they go back under the form / preview */
+const navSlot = document.getElementById("navSlot");
+function placeActs(on) {
+  const side = $("#sideActs"), pane = $("#previewPane"), P = $("#panel");
+  const tw = $("#tagWrap"), sr = $(".save-row"), sm = $("#saveMsg");
+  if (on) {
+    const want = [tw, navSlot, sr, sm];
+    if (want.some((el, i) => side.children[i] !== el)) want.forEach(el => side.appendChild(el));
+  } else {
+    [tw, sr, sm].forEach(el => { if (el.parentNode !== pane) pane.appendChild(el); });
+    if (navSlot.parentNode !== P || P.lastElementChild !== navSlot) P.appendChild(navSlot);
+  }
+}
+/* laptop: everything on one screen; the preview takes the height left over and the form scrolls inside its box */
+function layoutFit() {
+  const on = step < 4 && window.innerWidth >= 900 && window.innerHeight >= 560;
+  document.body.classList.toggle("fit", on);
+  const main = $("#main"), f = $("#bigFrame"), pane = $("#previewPane"), side = $("#sideActs");
+  placeActs(on);
+  if (!on) { main.style.height = ""; main.style.gridTemplateRows = ""; ["--pvw", "--fmw"].forEach(v => main.style.removeProperty(v)); f.style.width = ""; f.style.height = ""; return; }
+  const mainH = window.innerHeight - $("header.top").offsetHeight;
+  main.style.height = mainH + "px";
+  let other = 0, n = 0;
+  [...pane.children].forEach(c => { if (c.classList.contains("stage") || !c.offsetHeight) return; other += c.offsetHeight; n++; });
+  const W = window.innerWidth - 40 - 24;
+  let fh = Math.max(280, mainH - 28 - other - 8 * n), fw = fh * .8;
+  fw = Math.min(fw, W - 420);           // the form keeps at least 420px
+  fh = fw * 1.25;
+  const fm = Math.min(Math.max(fw, 420), 640, W - fw);   // form column: as wide as the preview, never narrower than 420px
+  main.style.setProperty("--pvw", Math.round(fw) + "px");
+  main.style.setProperty("--fmw", Math.round(fm) + "px");
+  f.style.width = Math.round(fw) + "px"; f.style.height = Math.round(fh) + "px";
+  const top = main.getBoundingClientRect().top + parseFloat(getComputedStyle(main).paddingTop);
+  const frameBottom = f.getBoundingClientRect().bottom - top;
+  main.style.gridTemplateRows = `${Math.max(160, Math.round(frameBottom - side.offsetHeight - 10))}px auto`;
+}
+let rafId = 0;
+function renderPreview() {
+  if (step >= 4) return;
+  cancelAnimationFrame(rafId);
+  rafId = requestAnimationFrame(() => {
+    const { key, list, idx, label } = stepCard();
+    const html = idx >= 0 ? renderCard(key) : `<div class="skipnote">메모 장 건너뜀<br>카드뉴스에서 제외</div>`;
+    const count = idx >= 0 ? `${idx + 1} / ${list.length}장` : "제외됨";
+    renderTools(idx >= 0 && step === 1);
+    renderTagWrap(baseKey(key), idx >= 0);
+    layoutFit();
+    const big = $("#bigFrame"); big.innerHTML = html; fit(big);
+    const editable = idx >= 0 && baseKey(key) === "memo";
+    big.classList.toggle("editable", editable);
+    if (editable) wireMemoDrag(big);
+    $("#pvTitle").textContent = "미리보기: " + label;
+    $("#pvCount").textContent = idx >= 0 ? `${count} · 1080 × 1350` : count;
+    $("#saveOne").disabled = idx < 0;
+    updateMemoReset();
+    const mini = $("#mini");
+    if (getComputedStyle(mini).display !== "none") {
+      const mb = $("#miniBig"); mb.innerHTML = html; fit(mb);
+      $("#miniTitle").textContent = STEPS[step] + " 미리보기";
+      $("#miniCount").textContent = idx >= 0 ? "누르면 크게 보기" : count;
+    }
+  });
+}
+/* memo page pager + layout reset under the big preview */
+function renderTools() { $("#pvTools").innerHTML = ""; }
+function updateMemoReset() {
+  const b = $("#memoReset"); if (!b) return;
+  b.hidden = !(Object.keys(S.memoPos || {}).length + Object.keys(S.memoScale || {}).length);
+}
+/* drag memo boxes and photos inside the big preview (mouse, touch, or arrow keys) */
+function wireMemoDrag(frame) {
+  const cn = frame.querySelector(".cn"); if (!cn) return;
+  const scale = () => (frame.clientWidth || 1) / 1080;
+  const commit = (el, x, y) => { S.memoPos = Object.assign({}, S.memoPos, { [el.dataset.item]: { x: Math.round(x), y: Math.round(y) } }); saveDraft(); };
+  cn.querySelectorAll(".m-item").forEach(el => {
+    el.tabIndex = 0; el.setAttribute("role", "button");
+    el.setAttribute("aria-label", "메모 상자, 방향키로 이동, +와 -로 크기 조절");
+    const setK = k => { k = clamp(k, .4, 2.2); el.dataset.k = k;
+      if (el.classList.contains("b-photo")) { const im = el.firstElementChild; im.style.width = (+el.dataset.w * k) + "px"; im.style.height = (+el.dataset.h * k) + "px"; }
+      else el.style.fontSize = (36 * k * (+el.dataset.fk || 1)) + "px"; };
+    const commitK = () => { S.memoScale = Object.assign({}, S.memoScale, { [el.dataset.item]: Math.round(+el.dataset.k * 100) / 100 }); saveDraft(); };
+    const rz = document.createElement("span"); rz.className = "rz"; rz.setAttribute("aria-hidden", "true"); el.appendChild(rz);
+    let rs = null;
+    if (el.classList.contains("b-photo")) {
+      const x = document.createElement("button"); x.type = "button"; x.className = "px"; x.textContent = "×"; x.setAttribute("aria-label", "이 사진 삭제");
+      x.addEventListener("pointerdown", e => e.stopPropagation());
+      x.onclick = e => { e.stopPropagation(); removeMemoPhoto(el.dataset.item.slice(3)); };
+      el.appendChild(x);
+    }
+    rz.addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); rz.setPointerCapture(e.pointerId);
+      rs = { px: e.clientX, py: e.clientY, k: +el.dataset.k, w: el.getBoundingClientRect().width }; });
+    rz.addEventListener("pointermove", e => { if (!rs) return; const d = ((e.clientX - rs.px) * 2 + (e.clientY - rs.py)) / 1.5; setK(rs.k * (rs.w + d) / rs.w); });
+    const rend = () => { if (!rs) return; rs = null; commitK(); renderPreview(); };
+    rz.addEventListener("pointerup", rend); rz.addEventListener("pointercancel", rend);
+    let st = null;
+    el.addEventListener("pointerdown", e => {
+      e.preventDefault(); el.setPointerCapture(e.pointerId); el.classList.add("dragging");
+      st = { px: e.clientX, py: e.clientY, x: parseFloat(el.style.left), y: parseFloat(el.style.top) };
+    });
+    el.addEventListener("pointermove", e => {
+      if (!st) return; const s = scale();
+      el.style.left = clamp(st.x + (e.clientX - st.px) / s, 80, 1000) + "px";
+      el.style.top = clamp(st.y + (e.clientY - st.py) / s, 0, 1290) + "px";
+    });
+    const end = () => { if (!st) return; el.classList.remove("dragging"); st = null;
+      commit(el, parseFloat(el.style.left), parseFloat(el.style.top)); renderPreview(); };
+    el.addEventListener("pointerup", end); el.addEventListener("pointercancel", end);
+    el.addEventListener("keydown", e => {
+      if (e.key === "+" || e.key === "=" || e.key === "-") { e.preventDefault(); setK(+el.dataset.k + (e.key === "-" ? -.1 : .1)); commitK(); return; }
+      const d = e.shiftKey ? 60 : 15, m = { ArrowLeft: [-d, 0], ArrowRight: [d, 0], ArrowUp: [0, -d], ArrowDown: [0, d] }[e.key];
+      if (!m) return; e.preventDefault();
+      const x = clamp(parseFloat(el.style.left) + m[0], 80, 1000), y = clamp(parseFloat(el.style.top) + m[1], 0, 1290);
+      el.style.left = x + "px"; el.style.top = y + "px"; commit(el, x, y);
+    });
+    el.addEventListener("blur", () => renderTools(true));
+  });
+}
+function tagSwitch(key) {
+  const has = !!(S.handle || "").trim(), on = !(S.tagOn && S.tagOn[key] === false);
+  return `<label class="tagsw"><span>작성자 표시<small>${has ? "오른쪽 아래 ‘" + esc(S.handle.trim()) + "’" + (key === "memo" ? " · 메모 모든 장에 적용" : "") : "① 표지에서 계정 이름 또는 작성자 입력 시 사용 가능"}</small></span>
+    <input type="checkbox" role="switch" id="tagOn" ${on ? "checked" : ""} ${has ? "" : "disabled"}></label>`;
+}
+function wireTagSwitch(key) {
+  const el = $("#tagOn"); if (!el) return;
+  el.addEventListener("change", () => { S.tagOn = Object.assign(TAG_ALL(), S.tagOn, { [key]: el.checked }); saveDraft(); renderPreview(); });
+}
+let tagSig = "";
+function renderTagWrap(key, show) {
+  const w = $("#tagWrap");
+  if (!show) { w.innerHTML = ""; tagSig = ""; return; }
+  const sig = key + "|" + (S.handle || "").trim() + "|" + !(S.tagOn && S.tagOn[key] === false);
+  if (sig === tagSig) return;
+  const hadFocus = document.activeElement && document.activeElement.id === "tagOn";
+  tagSig = sig; w.innerHTML = tagSwitch(key); wireTagSwitch(key);
+  if (hadFocus) $("#tagOn").focus();
+}
+window.addEventListener("resize", () => { document.querySelectorAll(".frame").forEach(fit); renderPreview(); if (step === 4 && archView === "cal") renderCalendar(); });
+
+/* ================= images ================= */
+function loadImage(file, max = 1400) {
+  return new Promise((res, rej) => {
+    if (!file || !file.type || !file.type.startsWith("image/")) return rej(new Error("이미지 파일만 가능"));
+    const fr = new FileReader();
+    fr.onerror = () => rej(new Error("파일을 읽지 못함"));
+    fr.onload = () => {
+      const im = new Image();
+      im.onerror = () => rej(new Error("이미지를 열지 못함. 다른 파일로 다시 시도"));
+      im.onload = () => {
+        const k = Math.min(1, max / Math.max(im.width, im.height));
+        const c = document.createElement("canvas"); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+        c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+        c.toBlob(blob => res({ url: c.toDataURL("image/jpeg", .9), blob, ratio: c.width / c.height, canvas: c }), "image/jpeg", .9);
+      };
+      im.src = fr.result;
+    };
+    fr.readAsDataURL(file);
+  });
+}
+function extractColors(source) {
+  const c = document.createElement("canvas"); c.width = 60; c.height = 90;
+  const x = c.getContext("2d"); x.drawImage(source, 0, 0, 60, 90);
+  const d = x.getImageData(0, 0, 60, 90).data, buckets = new Map();
+  for (let i = 0; i < d.length; i += 4) {
+    const r = d[i], g = d[i + 1], b = d[i + 2], [, s, l] = rgbToHsl([r, g, b]);
+    if (l < 12 || l > 90 || s < 18) continue;
+    const k = (r >> 5) + "," + (g >> 5) + "," + (b >> 5), e = buckets.get(k) || { n: 0, r: 0, g: 0, b: 0, s: 0 };
+    e.n++; e.r += r; e.g += g; e.b += b; e.s += s; buckets.set(k, e);
+  }
+  const arr = [...buckets.values()].map(e => ({ rgb: [e.r / e.n, e.g / e.n, e.b / e.n].map(Math.round), score: e.n * (.5 + e.s / e.n / 100) })).sort((a, b) => b.score - a.score);
+  const out = [];
+  for (const a of arr) { const [h] = rgbToHsl(a.rgb);
+    if (out.every(o => { const dh = Math.abs(rgbToHsl(o)[0] - h); return Math.min(dh, 360 - dh) > 22; })) out.push(a.rgb);
+    if (out.length === 4) break; }
+  return out.map(([r, g, b]) => "#" + [r, g, b].map(v => v.toString(16).padStart(2, "0")).join("").toUpperCase());
+}
+function setMsgEl(el, t, err) { if (el) { el.textContent = t; el.className = "msg" + (err ? " err" : ""); } }
+async function setPoster(file, msgEl) {
+  try {
+    const r = await loadImage(file, 1400);
+    IMG.poster = { url: r.url, blob: r.blob, ratio: r.ratio }; posterColors = extractColors(r.canvas);
+    setMsgEl(msgEl, "포스터 추가됨");
+    renderPanel(); renderPreview();
+  } catch (e) { setMsgEl(msgEl, e.message, true); }
+}
+async function addImages(files, arr, max, msgEl, label) {
+  const list = [...files].filter(f => f && f.type && f.type.startsWith("image/"));
+  if (!list.length) { setMsgEl(msgEl, "이미지 없음. ‘이미지 복사’ 후 붙여넣기, 또는 저장한 파일 업로드", true); return; }
+  let added = 0;
+  for (const f of list) { if (arr.length >= max) break;
+    try { const r = await loadImage(f, 1400); arr.push({ url: r.url, blob: r.blob, ratio: r.ratio }); added++; } catch (e) {} }
+  setMsgEl(msgEl, added ? `${label} ${added}장 추가됨${list.length > added ? ` · 최대 ${max}장` : ""}` : `최대 ${max}장`, !added);
+  renderPanel(); renderPreview();
+}
+const addStills = (files, msgEl) => addImages(files, IMG.stills, 4, msgEl, "스틸컷");
+async function addMemoPhotos(files, msgEl) {
+  const list = [...files].filter(f => f && f.type && f.type.startsWith("image/"));
+  if (!list.length) { setMsgEl(msgEl, "이미지 없음. ‘이미지 복사’ 후 붙여넣기, 또는 저장한 파일 업로드", true); return; }
+  const page = clamp(memoPage, 0, S.memoTexts.length - 1); let added = 0;
+  for (const f of list) { try { const r = await loadImage(f, 1400); IMG.memoPhotos.push({ url: r.url, blob: r.blob, ratio: r.ratio, page, size: "m", uid: newUid() }); added++; } catch (e) {} }
+  setMsgEl(msgEl, added ? `사진 ${added}장을 ${page + 1}번째 장에 추가 · 미리보기에서 끌어 배치` : "이미지를 열지 못함", !added);
+  renderPanel(); renderPreview();
+}
+function wireDrop(zone, onFiles) {
+  ["dragenter", "dragover"].forEach(ev => zone.addEventListener(ev, e => { e.preventDefault(); zone.classList.add("over"); }));
+  ["dragleave", "drop"].forEach(ev => zone.addEventListener(ev, e => { e.preventDefault(); zone.classList.remove("over"); }));
+  zone.addEventListener("drop", e => onFiles(e.dataTransfer.files));
+}
+/* pasting images: Ctrl+V anywhere on a computer; on phones the 붙여넣기 button reads the clipboard,
+   or the person long-presses the paste field and picks ‘붙여넣기’ */
+const PASTE_MSG = { poster: "#posterMsg", memo: "#mphotoMsg", still: "#stillMsg" };
+const pasteBtn = k => `<button type="button" class="btn ghost small pick" data-paste="${k}">붙여넣기</button>`;
+const pasteZone = k => `<div class="pzone" contenteditable="true" inputmode="none" data-zone="${k}" role="textbox" aria-label="이미지 붙여넣기 칸, 길게 눌러 붙여넣기"></div>`;
+function routeImages(kind, files) {
+  if (kind === "poster") setPoster(files[0], $(PASTE_MSG.poster));
+  else if (kind === "memo") addMemoPhotos(files, $(PASTE_MSG.memo));
+  else if (kind === "still") addStills(files, $(PASTE_MSG.still));
+}
+document.addEventListener("paste", e => {
+  const zone = e.target && e.target.closest ? e.target.closest(".pzone") : null;
+  const files = [...(e.clipboardData?.items || [])].filter(i => i.kind === "file").map(i => i.getAsFile()).filter(Boolean);
+  const kind = zone ? zone.dataset.zone : step === 2 ? "still" : step === 1 && S.memoOn ? "memo" : step === 0 ? "poster" : null;
+  if (zone) { e.preventDefault(); zone.textContent = ""; }
+  if (!kind) return;
+  if (!files.length) { if (zone) setMsgEl($(PASTE_MSG[kind]), "붙여넣은 내용이 이미지가 아님. 이미지를 복사한 뒤 다시 시도", true); return; }
+  e.preventDefault(); routeImages(kind, files);
+});
+document.addEventListener("beforeinput", e => {
+  if (e.target && e.target.closest && e.target.closest(".pzone") && e.inputType !== "insertFromPaste") e.preventDefault();
+});
+document.addEventListener("click", async e => {
+  const b = e.target && e.target.closest ? e.target.closest("[data-paste]") : null; if (!b) return;
+  const kind = b.dataset.paste, msg = $(PASTE_MSG[kind]);
+  try {
+    if (!navigator.clipboard || !navigator.clipboard.read) throw new Error("no clipboard");
+    const items = await navigator.clipboard.read(), files = [];
+    for (const it of items) { const t = it.types.find(x => x.startsWith("image/")); if (t) files.push(new File([await it.getType(t)], "paste." + (t.split("/")[1] || "png"), { type: t })); }
+    if (files.length) { routeImages(kind, files); return; }
+    setMsgEl(msg, "복사한 이미지가 없음. 이미지를 먼저 복사", true);
+  } catch (err) {
+    const z = document.querySelector(`.pzone[data-zone="${kind}"]`);
+    if (z) { z.style.display = "block"; z.focus(); }
+    setMsgEl(msg, "아래 칸을 길게 눌러 ‘붙여넣기’ 선택");
+  }
+});
+/* block pinch zoom where the browser ignores the viewport setting (iOS) */
+document.addEventListener("gesturestart", e => e.preventDefault());
+document.addEventListener("touchmove", e => { if (e.touches && e.touches.length > 1) e.preventDefault(); }, { passive: false });
+
+/* ================= Claude helpers (sample capability) ================= */
+let sampleFn = null;
+function aiErr(e) {
+  const c = e && e.code;
+  if (c === "not_granted" || c === "sampling_disabled" || c === "capability_disabled" || c === "capability_removed") { sampleFn = null; return "AI 사용이 허용되지 않음. 직접 입력해 주세요"; }
+  if (c === "rate_limited") return "요청이 몰림. 잠시 후 다시 시도";
+  if (c === "cancelled") return "";
+  return "AI 응답 실패. 다시 시도";
+}
+function contextText() {
+  return `영화: ${S.movieTitle || "(제목 없음)"}\n별점: ${(+S.rating).toFixed(1)} / 5\n메모:\n${S.memo || "(없음)"}\n인상 깊었던 장면 설명: ${S.sceneText || "(없음)"}\n현재 한줄평: ${S.review || "(없음)"}`;
+}
+async function aiReviewCands() {
+  const prompt = `너는 영화 기록 인스타그램 계정의 한줄평 작성 도우미다. 아래 사용자의 감상을 바탕으로 카드뉴스 마지막 장에 들어갈 한국어 한줄평 후보 3개를 만든다.
+규칙: 각 25자 이내. 사용자의 말투와 감정을 살릴 것. 결말을 드러내는 스포일러 금지. 따옴표, 이모지, 해시태그 없이. 셋은 서로 다른 느낌(담백한 것, 감성적인 것, 위트 있는 것).
+JSON 문자열 배열 하나로만 답한다. 예: ["...", "...", "..."]
+
+${contextText()}`;
+  const v = await sampleFn.json(prompt, { modelTier: "quick" });
+  return (Array.isArray(v) ? v : []).map(x => String(x).trim()).filter(Boolean).slice(0, 3);
+}
+const circled = n => n >= 1 && n <= 20 ? String.fromCharCode(0x2460 + n - 1) : n <= 35 ? String.fromCharCode(0x3251 + n - 21) : n <= 50 ? String.fromCharCode(0x32B1 + n - 36) : `(${n})`;
+/* this record's place among the month's records (by watch date), starting again at 1 every month */
+function monthNo() {
+  const ym = (S.date || "").slice(0, 7); if (!ym) return 1;
+  const self = records.find(r => r.id === recId);
+  const me = { date: S.date, t: self ? (self.createdAt || self.savedAt || 0) : Infinity, me: true };
+  const all = live().filter(r => r.id !== recId && (r.date || "").slice(0, 7) === ym).map(r => ({ date: r.date, t: r.createdAt || r.savedAt || 0 })).concat([me]);
+  all.sort((a, b) => a.date.localeCompare(b.date) || a.t - b.t);
+  return all.findIndex(x => x.me) + 1;
+}
+function captionHead() {
+  const cover = (S.coverTitle || "").split("\n").map(t => t.trim()).filter(Boolean).join(" ");
+  const t = (S.movieTitle || "").trim() || "영화 제목";
+  return `🎬 ${cover ? cover + " - " : ""}${circled(monthNo())}. ${t}`;
+}
+const fixedTags = () => ["#" + ((S.movieTitle || "").trim() || "영화").replace(/[^0-9A-Za-z가-힣]/g, ""), "#영화기록", "#영화리뷰", "#영화추천", "#무비로그"].join(" ");
+async function aiCaption() {
+  const prompt = `영화 기록 인스타그램 게시물의 캡션 본문을 만든다. 사용자의 메모와 한줄평을 참고한다.
+규칙: 제목 줄과 해시태그는 따로 붙이므로 쓰지 말 것. 본문은 2~4줄, 사용자의 말투 유지, 스포일러 금지, 이모지는 0~1개. 본문만 출력하고 다른 말은 쓰지 말 것.
+
+${contextText()}
+관람일: ${fmtDate(S.date)}`;
+  const r = await sampleFn(prompt, { modelTier: "quick" });
+  const body = String(r.text || "").replace(/#\S+/g, "").trim();
+  return [captionHead(), `★ ${(+S.rating).toFixed(1)}`, body, fixedTags()].filter(Boolean).join("\n\n");
+}
+function templateCaption() {
+  const firstMemo = ((S.memo || "").split(/\n\s*\n/)[0] || "").trim();
+  return [captionHead(), `★ ${(+S.rating).toFixed(1)} · ${fmtDate(S.date)} 관람`, S.review.trim() ? `“${S.review.trim()}”` : "", firstMemo, fixedTags()].filter(Boolean).join("\n\n");
+}
+async function copyText(text, ta) {
+  try { await navigator.clipboard.writeText(text); return true; }
+  catch (e) { try { ta.focus(); ta.select(); return document.execCommand("copy"); } catch (e2) { return false; } }
+}
+
+/* ================= form panel ================= */
+const TABS = [[6, "홈", '<path d="M4 11l8-7 8 7v9H4z"/>'], ["new", "새 기록", '<path d="M12 5v14M5 12h14"/>'],
+  [4, "보관함", '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16"/>'], [8, "내 정보", '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>']];
+function renderTabbar() {
+  const T = $("#tabbar"); T.innerHTML = "";
+  TABS.forEach(([k, t, ic]) => {
+    const b = document.createElement("button"); b.type = "button"; b.setAttribute("aria-label", t);
+    if (k === step || (k === 4 && step === 7)) b.setAttribute("aria-current", "page");
+    b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${ic}</svg><span>${t}</span>`;
+    b.onclick = () => k === "new" ? startNew() : go(k); T.appendChild(b);
+  });
+}
+/* + : keep writing the current draft, or start fresh if the draft is an opened archive record */
+function startNew() { if (recId) newRecord(); else go(0); }
+function renderSteps() {
+  const editor = step < 4;
+  document.body.classList.toggle("noeditor", !editor);
+  renderTabbar();
+  if (!editor) return;
+  $("#hdrTitle").textContent = NAMES[step];
+  const R = $("#hdrRight");
+  R.innerHTML = step === 1 && S.memoOn ? `<button type="button" id="hdrSkip">건너뛰기</button>` : "";
+  const sk = $("#hdrSkip"); if (sk) sk.onclick = () => { S.memoOn = false; saveDraft(); go(2); };
+  const ol = $("#steps"); ol.innerHTML = "";
+  NAMES.forEach((t, i) => {
+    const li = document.createElement("li"), b = document.createElement("button");
+    b.type = "button"; b.textContent = (i < step ? "✓ " : "①②③④"[i] + " ") + (i === 3 ? "별점" : t);
+    if (i < step) b.className = "done";
+    if (i === step) b.setAttribute("aria-current", "step");
+    b.onclick = () => go(i); li.appendChild(b); ol.appendChild(li);
+  });
+}
+function go(i) {
+  if (i === 5) { archView = "trash"; i = 4; }
+  step = i;
+  document.body.classList.toggle("homefit", step === 6);
+  $("#main").classList.toggle("wide", step >= 4);
+  $("#previewPane").hidden = step >= 4;
+  $("#mini").classList.toggle("off", step >= 4);
+  renderSteps(); renderPanel(); layoutFit(); renderPreview();
+  document.body.scrollTop = 0; window.scrollTo(0, 0); $("#panel").scrollTop = 0;
+}
+function bind(id, key, transform = v => v, after) {
+  const el = document.getElementById(id); if (!el) return;
+  el.addEventListener("input", () => { S[key] = transform(el.value); saveDraft(); if (after) after(); renderPreview(); });
+}
+function swatchesHTML(colors) {
+  return colors.map(c => { const hex = c.hex || c, name = c.name || c;
+    return `<button type="button" class="sw" data-hex="${hex}" aria-label="${esc(name)}" aria-pressed="${S.color.toUpperCase() === hex.toUpperCase()}" style="background:${hex}"></button>`; }).join("");
+}
+function wireSwatches(root) {
+  root.querySelectorAll(".sw").forEach(b => b.onclick = () => { S.color = b.dataset.hex; saveDraft(); renderPanel(); renderPreview(); });
+  const cp = root.querySelector("#customColor");
+  if (cp) cp.addEventListener("input", () => { S.color = cp.value.toUpperCase(); saveDraft(); renderPreview();
+    root.querySelectorAll(".sw").forEach(b => b.setAttribute("aria-pressed", "false")); });
+}
+function navHTML(prev, next, extra = "") {
+  return `<div class="nav">${prev != null ? `<button class="btn ghost" type="button" id="prev">이전: ${NAMES[prev]}</button>` : ""}
+    ${extra}${next != null ? `<button class="btn wide" type="button" id="next">다음: ${NAMES[next]}</button>` : ""}</div>`;
+}
+function wireNav(prev, next) { const p = $("#prev"), n = $("#next"); if (p) p.onclick = () => go(prev); if (n) n.onclick = () => go(next); }
+function charCount(id, outId, soft) {
+  const el = document.getElementById(id), out = document.getElementById(outId); if (!el || !out) return;
+  const upd = () => { const n = el.value.length; out.textContent = `${n}자${n > soft ? " · 한 장에 담기엔 김, 핵심만 남기기" : ""}`; out.className = "count" + (n > soft ? " warn" : ""); };
+  el.addEventListener("input", upd); upd();
+}
+/* drag a handle to reorder; arrow keys on the handle do the same */
+function makeSortable(containerId, itemSel, onMove) {
+  const box = document.getElementById(containerId); if (!box) return;
+  const refocus = to => { const c = document.getElementById(containerId); const hs = c ? c.querySelectorAll(itemSel + " .handle") : []; if (hs[to]) hs[to].focus(); };
+  box.querySelectorAll(itemSel + " .handle").forEach(h => {
+    h.addEventListener("pointerdown", e => {
+      e.preventDefault();
+      const items = [...box.querySelectorAll(itemSel)], item = h.closest(itemSel), from = items.indexOf(item);
+      let to = from; h.setPointerCapture(e.pointerId); item.classList.add("sorting");
+      const move = ev => {
+        let best = from, bd = Infinity;
+        items.forEach((el, i) => { const r = el.getBoundingClientRect(), d = Math.hypot(ev.clientX - (r.left + r.width / 2), ev.clientY - (r.top + r.height / 2)); if (d < bd) { bd = d; best = i; } });
+        to = best; items.forEach((el, i) => el.classList.toggle("drop-target", i === to && i !== from));
+      };
+      const up = () => {
+        h.removeEventListener("pointermove", move); h.removeEventListener("pointerup", up); h.removeEventListener("pointercancel", up);
+        item.classList.remove("sorting"); items.forEach(el => el.classList.remove("drop-target"));
+        if (to !== from) { onMove(from, to); refocus(to); }
+      };
+      h.addEventListener("pointermove", move); h.addEventListener("pointerup", up); h.addEventListener("pointercancel", up);
+    });
+    h.addEventListener("keydown", e => {
+      const items = [...box.querySelectorAll(itemSel)], from = items.indexOf(h.closest(itemSel));
+      const d = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 }[e.key]; if (!d) return;
+      e.preventDefault(); const to = from + d; if (to < 0 || to >= items.length) return;
+      onMove(from, to); refocus(to);
+    });
+  });
+}
+const moveItem = (arr, from, to) => { const a = arr.slice(); const [x] = a.splice(from, 1); a.splice(to, 0, x); return a; };
+/* compact image bar: drop / paste target with 구글 검색 · 파일 · 붙여넣기 in one row */
+function imgAdd({ id, fileId, kind, multiple = false, q = "", preview = "" }) {
+  return `<div class="drop imgadd" id="${id}">
+    <div class="ia-main">${preview}<span class="ia-hint">끌어다 놓기 · 붙여넣기</span>${pasteZone(kind)}</div>
+    <div class="ia-btns">
+      ${q ? `<a class="ia-btn" href="https://www.google.com/search?tbm=isch&q=${encodeURIComponent(q)}" target="_blank" rel="noopener noreferrer" title="새 탭에서 ‘${esc(q)}’ 검색">구글 검색 ↗</a>` : ""}
+      <label class="ia-btn" for="${fileId}">파일</label><input type="file" id="${fileId}" accept="image/*"${multiple ? " multiple" : ""}>
+      <button type="button" class="ia-btn" data-paste="${kind}">붙여넣기</button>
+    </div></div>`;
+}
+function searchLink(q, what) {
+  return `<div class="searchlink"><a href="https://www.google.com/search?tbm=isch&q=${encodeURIComponent(q)}" target="_blank" rel="noopener noreferrer">구글에서 찾기</a>
+    <p>새 탭에서 ‘${esc(q)}’ 검색 → 마음에 드는 ${what} 복사해서 붙여넣기, 또는 저장 후 파일로 올리기</p></div>`;
+}
+const movieQ = suffix => (((S.movieTitle || "").trim() || "영화") + " " + suffix);
+function memoCount() {
+  const out = $("#memoCount"); if (!out) return;
+  const n = (S.memoTexts[memoPage] || "").length, over = memoOverflow();
+  out.textContent = `${n}자${over ? " · 글이 많아 글자가 작아짐, 장을 추가해 나눠 쓰기" : ""}`;
+  out.className = "count" + (over ? " warn" : "");
+}
+function thumbsHTML(arr, attr, label) {
+  return arr.map((u, i) => `<div class="thumb" style="background-image:url('${u.url}')"><button type="button" class="handle" aria-label="${i + 1}번째 ${label}, 끌거나 방향키로 순서 변경">⠿</button><small>${ratioName(u.ratio)}</small><button type="button" ${attr}="${i}" aria-label="${i + 1}번째 ${label} 삭제">×</button></div>`).join("");
+}
+
+function removeMemoPhoto(uid) {
+  const i = IMG.memoPhotos.findIndex(ph => ph.uid === uid); if (i < 0) return;
+  IMG.memoPhotos.splice(i, 1);
+  delete S.memoPos["ph_" + uid]; delete S.memoScale["ph_" + uid];
+  saveDraft(); renderPanel(); renderPreview();
+}
+function photoListHTML() {
+  if (!IMG.memoPhotos.length) return "";
+  const n = memoPages().length;
+  return `<div class="sortlist" id="photoList">${IMG.memoPhotos.map((ph, i) => {
+    const opts = Array.from({ length: n }, (_, k) => `<option value="${k}" ${clamp(ph.page || 0, 0, n - 1) === k ? "selected" : ""}>${k + 1}번째 장</option>`).join("");
+    return `<div class="mp-row"><button type="button" class="handle" aria-label="${i + 1}번째 사진, 끌거나 방향키로 순서 변경">⠿</button>
+      <span class="mp-th" style="background-image:url('${ph.url}')"><button type="button" class="mp-x" data-rmp="${i}" aria-label="${i + 1}번째 사진 삭제">×</button></span>
+      <select data-ppage="${i}" aria-label="${i + 1}번째 사진이 들어갈 장">${opts}</select></div>`; }).join("")}</div>`;
+}
+function renderPanel() {
+  const P = $("#panel");
+  if (step === 0) {
+    P.innerHTML = `
+      <h2>① 표지</h2>
+      <p class="lead">포스터가 첫 장 배경으로 들어감</p>
+      <div class="field"><div class="label">포스터 이미지</div>
+        ${imgAdd({ id: "posterDrop", fileId: "posterFile", kind: "poster", q: movieQ("포스터"),
+          preview: IMG.poster ? `<div class="thumb poster" style="background-image:url('${IMG.poster.url}')"><button type="button" id="rmPoster" aria-label="포스터 삭제">×</button></div>` : "" })}
+        <p class="msg" id="posterMsg" role="status"></p>
+      </div>
+      <div class="field"><label for="movieTitle">영화 제목</label><input type="text" id="movieTitle" value="${esc(S.movieTitle)}" placeholder="예: 혐오스런 마츠코의 일생" maxlength="40"></div>
+      <div class="field"><label for="coverTitle">표지 제목</label><textarea id="coverTitle" rows="3" placeholder="예: 영화&#10;하루&#10;한 편">${esc(S.coverTitle)}</textarea>
+</div>
+      <div class="field"><label for="handle">계정 이름 또는 작성자</label><input type="text" id="handle" value="${esc(S.handle)}" placeholder="예: film.log" maxlength="30"><p class="hint">각 장 오른쪽 아래에 표시</p></div>
+      <div class="field"><div class="label" id="colorLbl">강조색</div>
+        <div class="swatches" role="group" aria-labelledby="colorLbl">${swatchesHTML(PRESETS)}
+          <label class="custom"><input type="color" id="customColor" value="${S.color}" aria-label="직접 선택">직접 선택</label></div>
+        ${posterColors.length ? `<div class="fromposter">포스터 추출 색<div class="swatches">${swatchesHTML(posterColors)}</div></div>` : ""}
+        <p class="hint">라벨, 형광펜, 별점에 적용</p></div>
+      ${navHTML(null, 1)}`;
+    wireDrop($("#posterDrop"), fs => fs[0] && setPoster(fs[0], $("#posterMsg")));
+    $("#posterFile").onchange = e => e.target.files[0] && setPoster(e.target.files[0], $("#posterMsg"));
+    const rm = $("#rmPoster"); if (rm) rm.onclick = () => { IMG.poster = null; posterColors = []; renderPanel(); renderPreview(); };
+    wireSwatches(P);
+    bind("movieTitle", "movieTitle"); bind("coverTitle", "coverTitle"); bind("handle", "handle");
+    wireNav(null, 1);
+  }
+  if (step === 1) {
+    P.innerHTML = `
+      <div class="h2row"><h2>② 메모</h2>${S.memoOn ? `<button class="btn ghost small" type="button" id="skipMemo">메모 건너뛰기</button>` : ""}</div>
+      <p class="lead">보고 난 직후의 생각을 자유롭게. 쓸 말이 없으면 건너뛰기</p>
+      ${S.memoOn ? `
+        <div class="field"><div class="label" id="memoLbl">메모</div>
+          <div class="pgtabs" role="tablist" aria-labelledby="memoLbl">
+            ${S.memoTexts.map((_, i) => `<button type="button" role="tab" data-mp="${i}" aria-selected="${i === memoPage}">${i + 1}번째 장</button>`).join("")}
+            <button type="button" class="pg-add" id="pgAdd">+ 장 추가</button>
+            ${S.memoTexts.length > 1 ? `<button type="button" class="pg-del" id="pgDel">이 장 삭제</button>` : ""}
+          </div>
+          <textarea id="memo" rows="10" placeholder="${memoPage + 1}번째 장에 들어갈 메모. 빈 줄 = 상자 나누기" aria-label="${memoPage + 1}번째 장 메모">${esc(S.memoTexts[memoPage] || "")}</textarea>
+          <div class="memo-under"><button type="button" class="btn ghost small" id="memoReset" hidden>배치 초기화</button><span class="count" id="memoCount"></span></div>
+          <p class="hint">빈 줄로 문단 나눠서 상자 만들기</p>
+        </div>
+        <div class="field"><div class="label">메모 사진 <span style="font-weight:400;color:var(--muted)">(선택, 여러 장 가능)</span></div>
+          ${imgAdd({ id: "mphotoDrop", fileId: "mphotoFile", kind: "memo", multiple: true })}
+          <p class="hint">미리보기에서 사진, 메모 글 크기 조절 가능</p>
+          <p class="msg" id="mphotoMsg" role="status"></p>
+          ${photoListHTML()}
+        </div>
+        ${navHTML(0, 2)}`
+      : `<div class="skipped"><span>메모 장 빠짐 · 카드뉴스에서 제외</span><button class="btn ghost small" type="button" id="addMemo">메모 다시 넣기</button></div>
+        ${navHTML(0, 2)}`}`;
+    const sk = $("#skipMemo"); if (sk) sk.onclick = () => { S.memoOn = false; saveDraft(); go(2); };
+    const am = $("#addMemo"); if (am) am.onclick = () => { S.memoOn = true; saveDraft(); renderPanel(); renderPreview(); };
+    if (S.memoOn) {
+      $("#memoReset").onclick = () => { S.memoPos = {}; S.memoScale = {}; saveDraft(); renderPreview(); };
+      const ta = $("#memo");
+      ta.addEventListener("input", () => {
+        const before = S.memoTexts[memoPage] || "", oldItems = memoPages()[memoPage] || [];
+        S.memoTexts[memoPage] = ta.value; keepMemoPlaces(memoPage, before, ta.value, oldItems);
+        syncMemo(); saveDraft(); memoCount(); renderPreview(); });
+      P.querySelectorAll("[data-mp]").forEach(b => b.onclick = () => { memoPage = +b.dataset.mp; renderPanel(); renderPreview(); });
+      $("#pgAdd").onclick = () => { S.memoTexts.push(""); memoPage = S.memoTexts.length - 1; saveDraft(); renderPanel(); renderPreview(); $("#memo").focus(); };
+      const pd = $("#pgDel");
+      if (pd) pd.onclick = () => {
+        const cur = memoPage, hasPh = IMG.memoPhotos.some(ph => (ph.page || 0) === cur);
+        if ((S.memoTexts[cur].trim() || hasPh) && !confirm(`${cur + 1}번째 장의 글${hasPh ? "과 사진" : ""}을 삭제?`)) return;
+        S.memoTexts.splice(cur, 1);
+        IMG.memoPhotos = IMG.memoPhotos.filter(ph => (ph.page || 0) !== cur).map(ph => Object.assign(ph, { page: (ph.page || 0) > cur ? ph.page - 1 : ph.page || 0 }));
+        // positions and sizes were keyed by page number: shift the later pages down
+        const shift = o => { const n = {}; Object.entries(o || {}).forEach(([k, v]) => { const m = /^g(\d+)(p.*)$/.exec(k); if (!m) { n[k] = v; return; } const g = +m[1]; if (g === cur) return; n[`g${g > cur ? g - 1 : g}${m[2]}`] = v; }); return n; };
+        S.memoPos = shift(S.memoPos); S.memoScale = shift(S.memoScale);
+        memoPage = Math.max(0, cur - 1); syncMemo(); saveDraft(); renderPanel(); renderPreview();
+      };
+      memoCount();
+      wireDrop($("#mphotoDrop"), fs => addMemoPhotos(fs, $("#mphotoMsg")));
+      $("#mphotoFile").onchange = e => addMemoPhotos(e.target.files, $("#mphotoMsg"));
+      P.querySelectorAll("[data-rmp]").forEach(b => b.onclick = () => { const ph = IMG.memoPhotos[+b.dataset.rmp]; if (ph) removeMemoPhoto(ph.uid); });
+      P.querySelectorAll("[data-ppage]").forEach(sel => sel.onchange = () => { const ph = IMG.memoPhotos[+sel.dataset.ppage]; ph.page = +sel.value; delete S.memoPos["ph_" + ph.uid]; memoPage = ph.page; saveDraft(); renderPanel(); renderPreview(); });
+      makeSortable("photoList", ".mp-row", (a, b) => { IMG.memoPhotos = moveItem(IMG.memoPhotos, a, b); renderPanel(); renderPreview(); });
+    }
+    wireNav(0, 2);
+  }
+  if (step === 2) {
+    P.innerHTML = `
+      <h2>③ 가장 좋았던 장면</h2>
+      <p class="lead">스틸컷 최대 4장 + 짧은 설명</p>
+      <div class="field">
+        ${imgAdd({ id: "stillDrop", fileId: "stillFile", kind: "still", multiple: true, q: movieQ("스틸컷") })}
+        <p class="msg" id="stillMsg" role="status"></p>
+        ${IMG.stills.length ? `<div class="thumbs" id="stillList">${thumbsHTML(IMG.stills, "data-rm", "스틸컷")}</div>` : ""}
+        <p class="hint">사진 비율 그대로 배치${IMG.stills.length > 1 ? " · ⠿를 끌어 순서 변경" : ""}</p>
+      </div>
+      <div class="field"><label for="sceneText">짧은 설명</label>
+        <textarea id="sceneText" rows="4" placeholder="예: 이 장면은 ~를 보여줘서 좋았다.">${esc(S.sceneText)}</textarea>
+        <div class="count" id="sceneCount"></div></div>
+      ${navHTML(1, 3)}`;
+    wireDrop($("#stillDrop"), fs => addStills(fs, $("#stillMsg")));
+    $("#stillFile").onchange = e => addStills(e.target.files, $("#stillMsg"));
+    P.querySelectorAll("[data-rm]").forEach(b => b.onclick = () => { IMG.stills.splice(+b.dataset.rm, 1); renderPanel(); renderPreview(); });
+    makeSortable("stillList", ".thumb", (a, b) => { IMG.stills = moveItem(IMG.stills, a, b); renderPanel(); renderPreview(); });
+    bind("sceneText", "sceneText"); charCount("sceneText", "sceneCount", 90); wireNav(1, 3);
+  }
+  if (step === 3) {
+    P.innerHTML = `
+      <h2>④ 별점 및 한줄평</h2>
+      <p class="lead">마지막 장. 영화를 한 문장으로</p>
+      <div class="field ratecard"><div class="label" id="ratingLbl">별점</div>
+        <div class="starrow">
+          <div class="starpick" id="starpick" role="slider" tabindex="0" aria-labelledby="ratingLbl" aria-valuemin="0.5" aria-valuemax="5" style="--star:${palette(S.color).strong}"></div>
+          <output id="ratingOut"></output>
+        </div>
+        <p class="hint">별을 눌러 선택 · 별 왼쪽 절반 = 0.5점 · 방향키로도 조절</p></div>
+      <div class="field"><label for="date">관람 날짜</label><input type="date" id="date" value="${esc(S.date)}"></div>
+      <div class="field"><label for="review">한줄평</label>
+        <textarea id="review" rows="3" placeholder="예: 그 여자, 외로운 여자입니다">${esc(S.review)}</textarea>
+        <div class="count" id="reviewCount"></div>
+      </div>
+      <div class="field caparea">
+        <label class="tagsw"><span>인스타 캡션·해시태그 만들기<small>메모와 한줄평을 참고해 게시물 글을 만듦</small></span><input type="checkbox" role="switch" id="capOn" ${S.captionOn ? "checked" : ""}></label>
+        ${S.captionOn ? `
+          <div class="ai-row" style="margin-top:10px">
+            <button class="btn ghost small" type="button" id="capTpl">기본 형식으로 만들기</button>
+            <button class="btn ghost small" type="button" id="capCopy" ${S.caption.trim() ? "" : "disabled"}>복사</button>
+          </div>
+          <textarea id="caption" style="margin-top:10px" placeholder="버튼을 누르면 캡션과 해시태그가 채워짐. 직접 고쳐도 됨" aria-label="인스타 캡션">${esc(S.caption)}</textarea>
+          <p class="msg" id="capMsg" role="status"></p>` : ""}
+      </div>
+      ${navHTML(2, null)}
+      <p class="hint">완성 후 미리보기 아래에서 저장</p>`;
+    wireStarPicker($("#starpick"));
+    bind("date", "date"); bind("review", "review"); charCount("review", "reviewCount", 60); wireNav(2, null);
+    $("#capOn").addEventListener("change", e => { S.captionOn = e.target.checked; saveDraft(); renderPanel(); });
+    const cap = $("#caption");
+    if (cap) {
+      cap.addEventListener("input", () => { S.caption = cap.value; saveDraft(); $("#capCopy").disabled = !cap.value.trim(); });
+      const setCap = t => { S.caption = t; saveDraft(); cap.value = t; $("#capCopy").disabled = !t.trim(); };
+      $("#capTpl").onclick = () => { setCap(templateCaption()); setMsgEl($("#capMsg"), "기본 형식으로 채움"); };
+      $("#capCopy").onclick = async () => { const ok = await copyText(cap.value, cap); setMsgEl($("#capMsg"), ok ? "복사됨 · 인스타 글쓰기에 붙여넣기" : "복사 실패. 글을 직접 선택해 복사", !ok); };
+    }
+  }
+  if (step >= 4) renderArchive();
+  navSlot.innerHTML = "";
+  const nv = P.querySelector(".nav"); if (nv) navSlot.appendChild(nv);
+  placeActs(document.body.classList.contains("fit"));
+}
+function ratioName(r) {
+  const named = [[2.39, "2.39:1"], [2.0, "2:1"], [1.85, "1.85:1"], [1.78, "16:9"], [1.5, "3:2"], [1.37, "1.37:1"], [1.33, "4:3"], [1, "1:1"], [.8, "4:5"], [.67, "2:3"], [.5625, "9:16"]];
+  let best = named[0]; for (const n of named) if (Math.abs(n[0] - r) < Math.abs(best[0] - r)) best = n;
+  return Math.abs(best[0] - r) < .06 ? best[1] : r.toFixed(2) + ":1";
+}
+function wireStarPicker(el) {
+  const draw = v => {
+    el.innerHTML = Array.from({ length: 5 }, (_, i) => `<span class="s" aria-hidden="true"><span class="b">★</span><span class="f" style="width:${Math.max(0, Math.min(1, v - i)) * 100}%">★</span></span>`).join("");
+    $("#ratingOut").textContent = (+S.rating).toFixed(1);
+  };
+  const setAria = () => { el.setAttribute("aria-valuenow", S.rating); el.setAttribute("aria-valuetext", `${(+S.rating).toFixed(1)}점`); };
+  const valAt = e => {
+    const st = [...el.querySelectorAll(".s")];
+    for (let i = 0; i < 5; i++) { const r = st[i].getBoundingClientRect();
+      if (e.clientX <= r.right + 2) return Math.max(.5, i + (e.clientX < r.left + r.width / 2 ? .5 : 1)); }
+    return 5;
+  };
+  const commit = v => { v = Math.max(.5, Math.min(5, Math.round(v * 2) / 2)); if (v === +S.rating) return; S.rating = v; saveDraft(); setAria(); draw(v); renderPreview(); };
+  let dragging = false;
+  el.addEventListener("pointerdown", e => { dragging = true; el.setPointerCapture(e.pointerId); commit(valAt(e)); });
+  el.addEventListener("pointermove", e => { const v = valAt(e); if (dragging) commit(v); else if (e.pointerType === "mouse") draw(v); });
+  el.addEventListener("pointerup", () => { dragging = false; });
+  el.addEventListener("pointerleave", () => { if (!dragging) draw(+S.rating); });
+  el.addEventListener("keydown", e => {
+    const map = { ArrowRight: .5, ArrowUp: .5, ArrowLeft: -.5, ArrowDown: -.5 };
+    if (e.key in map) { e.preventDefault(); commit(+S.rating + map[e.key]); }
+    if (e.key === "Home") { e.preventDefault(); commit(.5); }
+    if (e.key === "End") { e.preventDefault(); commit(5); }
+  });
+  setAria(); draw(+S.rating);
+}
+
+/* ================= export ================= */
+let downloads = null, db = null, assets = null, uid = null, archiveState = "loading";
+let records = [];
+async function renderPNG(html) {
+  const host = $("#host"); host.innerHTML = html;
+  const el = host.firstElementChild;
+  if (document.fonts && document.fonts.ready) await document.fonts.ready;
+  fitText(el);
+  const canvas = await window.html2canvas(el, { scale: 1, width: 1080, height: 1350, backgroundColor: "#ffffff", logging: false, useCORS: true, scrollX: 0, scrollY: 0, windowWidth: 1080, windowHeight: 1350 });
+  host.innerHTML = "";
+  return await new Promise(r => canvas.toBlob(r, "image/png"));
+}
+async function deliver(filename, blob) {
+  if (downloads) {
+    try { await downloads.save({ filename, data: blob }); return "saved"; }
+    catch (e) {
+      if (e && e.code === "declined") return "declined";
+      if (e && e.code === "rate_limited") throw new Error("저장 창이 이미 열려 있음. 잠시 후 다시 시도");
+      if (!(e && ["unavailable", "not_granted", "capability_disabled", "capability_removed"].includes(e.code))) throw new Error("저장 실패. 다시 시도");
+    }
+  }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  return "saved";
+}
+const baseName = () => ((S.movieTitle || "film").trim().replace(/[\\/:*?"<>|]+/g, "").replace(/\s+/g, "_") || "film");
+let msgT = 0;
+function setMsg(t, err) { setMsgEl($("#saveMsg"), t, err); clearTimeout(msgT); if (t) msgT = setTimeout(() => { const m = $("#saveMsg"); if (m && document.body.classList.contains("fit")) m.textContent = ""; }, 4500); }
+async function busy(fn, label = "이미지 만드는 중…", onErr = setMsg) {
+  const btns = ["#saveOne", "#saveAll", "#saveArch"].map(s => $(s)); btns.forEach(b => b.disabled = true);
+  $("#overlay").textContent = label; $("#overlay").classList.add("on");
+  try { await fn(); } catch (e) { onErr(e.message || "저장 실패. 다시 시도", true); }
+  finally { $("#overlay").classList.remove("on"); btns.forEach(b => b.disabled = false); }
+}
+function missing() {
+  const m = [];
+  if (!IMG.poster) m.push("포스터"); if (!S.movieTitle.trim()) m.push("영화 제목"); if (!S.review.trim()) m.push("한줄평");
+  return m;
+}
+function needH2C() { if (!window.html2canvas) throw new Error("이미지 변환 도구 로드 실패. 새로고침 후 다시 시도"); }
+const fileLabel = s => s.replace(/\s+/g, "_");
+/* hand files over one at a time (each one asks the viewer to confirm) */
+async function saveEach(files, onProgress) {
+  let saved = 0;
+  for (let i = 0; i < files.length; i++) {
+    onProgress && onProgress(i + 1, files.length);
+    let r, tries = 0;
+    while (true) {
+      try { r = await deliver(files[i].name, files[i].blob); break; }
+      catch (e) { if (/잠시 후/.test(e.message) && tries++ < 4) { await new Promise(t => setTimeout(t, 1500)); continue; } throw e; }
+    }
+    if (r !== "saved") return { saved, stopped: true };
+    saved++;
+    if (!downloads) await new Promise(t => setTimeout(t, 400));   // plain browser downloads need a breath between files
+  }
+  return { saved, stopped: false };
+}
+$("#saveOne").onclick = () => busy(async () => {
+  needH2C();
+  const { key, idx, label } = stepCard();
+  if (idx < 0) throw new Error("메모 장은 건너뛴 상태");
+  const r = await deliver(`${baseName()}_${idx + 1}_${fileLabel(label)}.png`, await renderPNG(renderCard(key)));
+  setMsg(r === "saved" ? `${idx + 1}번째 장(${label}) 저장 완료` : "저장 취소됨");
+});
+$("#saveAll").onclick = () => {
+  const m = missing();
+  if (m.length && !confirm(`${m.join(", ")} 비어 있음. 이대로 저장?`)) return;
+  busy(async () => {
+    needH2C();
+    const list = cardList(), files = [];
+    for (let i = 0; i < list.length; i++) {
+      $("#overlay").textContent = `이미지 만드는 중… ${i + 1} / ${list.length}`;
+      files.push({ name: `${baseName()}_${i + 1}_${fileLabel(list[i].label)}.png`, blob: await renderPNG(renderCard(list[i].key)) });
+    }
+    if (S.captionOn && S.caption.trim()) files.push({ name: `${baseName()}_캡션.txt`, blob: new Blob([S.caption.trim() + "\n"], { type: "text/plain" }) });
+    const r = await saveZip(`${baseName()}_카드뉴스.zip`, files);
+    setMsg(r === "saved" ? `카드 ${list.length}장${files.length > list.length ? " + 칡션" : ""} ZIP 파일 1개로 저장 완료` : "저장 취소됨");
+  });
+};
+/* everything in one file, so the viewer confirms only once */
+async function saveZip(name, files) {
+  if (!window.JSZip) throw new Error("압축 도구 로드 실패. 새로고침 후 다시 시도");
+  $("#overlay").textContent = "파일 하나로 묶는 중…";
+  const zip = new JSZip();
+  files.forEach(f => zip.file(f.name, f.blob));
+  return deliver(name, await zip.generateAsync({ type: "blob" }));
+}
+
+/* ================= archive ================= */
+const recCol = () => db.collection("data/users/" + uid);
+async function uploadImg(o) {
+  if (!o || o.id || !o.blob) return o;
+  const r = await assets.upload(o.blob, { type: "image/jpeg" });
+  o.id = r.id; return o;
+}
+function askNew() {
+  const M = $("#askNew"), back = document.activeElement;
+  M.innerHTML = `<div class="ask-box" role="alertdialog" aria-modal="true" aria-labelledby="askT" aria-describedby="askD">
+    <p><b id="askT">보관함에 저장 완료</b><br><span id="askD">새로 만드시겠습니까?</span></p>
+    <div class="ask-acts"><button class="btn ghost" type="button" id="askNo">아니오</button><button class="btn" type="button" id="askYes">네</button></div></div>`;
+  M.classList.add("on");
+  const close = () => { M.classList.remove("on"); M.innerHTML = ""; document.removeEventListener("keydown", onKey); };
+  const onKey = e => {
+    if (e.key === "Escape") { e.preventDefault(); close(); }
+    if (e.key === "Tab") { const a = $("#askNo"), b = $("#askYes"); e.preventDefault(); (document.activeElement === a ? b : a).focus(); }
+  };
+  document.addEventListener("keydown", onKey);
+  $("#askYes").onclick = () => { close(); newRecord(); };
+  $("#askNo").onclick = () => { close(); if (back && back.isConnected) back.focus(); };
+  $("#askYes").focus();
+}
+$("#saveArch").onclick = () => {
+  if (!S.movieTitle.trim()) { setMsg("영화 제목 입력 후 저장 가능", true); go(0); return; }
+  let saved = false;
+  busy(async () => {
+    try {
+      await uploadImg(IMG.poster);
+      for (const s of IMG.stills) await uploadImg(s);
+      for (const s of IMG.memoPhotos) await uploadImg(s);
+    } catch (e) {
+      throw new Error(e && e.code === "quota_exceeded" ? "이미지 저장 공간 부족. 보관함에서 안 쓰는 기록 삭제 후 다시 시도" : "이미지 업로드 실패. 다시 시도");
+    }
+    const id = recId || (Date.now().toString(36) + Math.random().toString(36).slice(2, 7));
+    const prev = records.find(r => r.id === id);
+    const doc = {
+      movieTitle: S.movieTitle, coverTitle: S.coverTitle, handle: S.handle, color: S.color, tagOn: Object.assign(TAG_ALL(), S.tagOn),
+      memoOn: S.memoOn, memo: S.memo, memoTexts: S.memoTexts.slice(), memoPos: S.memoPos || {}, memoScale: S.memoScale || {}, sceneText: S.sceneText, rating: +S.rating, date: S.date, review: S.review,
+      captionOn: !!S.captionOn, caption: S.caption || "",
+      poster: IMG.poster ? { id: IMG.poster.id, ratio: IMG.poster.ratio || 2 / 3 } : null,
+      stills: IMG.stills.map(s => ({ id: s.id, ratio: s.ratio })),
+      memoPhotos: IMG.memoPhotos.map(s => ({ id: s.id, ratio: s.ratio, page: s.page || 0, size: s.size || "m", uid: s.uid })),
+      createdAt: (prev && (prev.createdAt || prev.savedAt)) || Date.now(),
+      savedAt: Date.now()
+    };
+    try { await recCol().doc(id).set(doc); }
+    catch (e) { throw new Error(e && e.code === "quota_exceeded" ? "보관함이 가득 참. 안 쓰는 기록 삭제 후 다시 시도" : "보관함 저장 실패. 다시 시도"); }
+    const wasNew = !recId; recId = id;
+    $("#saveArch").textContent = "보관함에 덮어쓰기";
+    setMsg(wasNew ? "보관함에 저장됨" : "보관함 기록 업데이트됨");
+    saved = true;
+  }, "보관함에 저장 중…").then(() => { if (saved) { archView = "list"; go(4); askNew(); } });
+};
+function recToState(r) {
+  const st = Object.assign(blank(), {
+    movieTitle: r.movieTitle || "", coverTitle: r.coverTitle || "", handle: r.handle || "",
+    color: r.color || "#3DDBC4", memoOn: r.memoOn !== false, memo: r.memo || "", memoTexts: Array.isArray(r.memoTexts) && r.memoTexts.length ? r.memoTexts.slice() : [r.memo || ""], memoPos: r.memoPos || {}, memoScale: r.memoScale || {}, sceneText: r.sceneText || "",
+    rating: +r.rating || 4, date: r.date || today(), review: r.review || "", tagOn: Object.assign(TAG_ALL(), r.tagOn || {}),
+    captionOn: r.captionOn !== false, caption: r.caption || "" });
+  const asImg = s => ({ id: s.id, url: "/_blob/" + s.id, ratio: s.ratio || 16 / 9 });
+  const img = {
+    poster: r.poster && r.poster.id ? { id: r.poster.id, url: "/_blob/" + r.poster.id, ratio: r.poster.ratio } : null,
+    stills: (r.stills || []).filter(s => s && s.id).map(asImg),
+    memoPhotos: (r.memoPhotos || []).filter(s => s && s.id).map(s => Object.assign(asImg(s), { page: s.page || 0, size: s.size || "m", uid: s.uid || s.id }))
+  };
+  return { st, img };
+}
+const posterUrl = r => r.poster && r.poster.id ? "/_blob/" + r.poster.id : "";
+function openRecord(r) {
+  const { st, img } = recToState(r);
+  const goal = S.goal; S = st; S.goal = goal; IMG = img; recId = r.id; posterColors = []; memoPage = 0; saveDraft();
+  $("#saveArch").textContent = "보관함에 덮어쓰기";
+  if (IMG.poster) { const im = new Image(); im.onload = () => { try { posterColors = extractColors(im); if (step === 0) renderPanel(); } catch (e) {} }; im.src = IMG.poster.url; }
+  setMsg(`‘${S.movieTitle}’ 불러옴 · 수정 후 덮어쓰기 가능`);
+  go(0);
+}
+function newRecord() {
+  const keep = { color: S.color, handle: S.handle, goal: S.goal };
+  S = Object.assign(blank(), keep); IMG = { poster: null, stills: [], memoPhotos: [] }; recId = null; posterColors = []; memoPage = 0; saveDraft();
+  $("#saveArch").textContent = "보관함에 저장"; setMsg("");
+  go(0);
+}
+/* delete = move to trash; trash empties itself after 30 days */
+const TRASH_DAYS = 30, DAY = 864e5;
+const live = () => records.filter(r => !r.deletedAt);
+const trashed = () => records.filter(r => r.deletedAt).sort((a, b) => b.deletedAt - a.deletedAt);
+async function deleteRecord(r) {
+  try { await recCol().doc(r.id).update({ deletedAt: Date.now() }); }
+  catch (e) { alert("휴지통으로 옮기지 못함. 다시 시도"); return; }
+  if (recId === r.id) { recId = null; $("#saveArch").textContent = "보관함에 저장"; }
+  if (calSel && records.filter(x => x.date === calSel && !x.deletedAt && x.id !== r.id).length === 0) calSel = null;
+}
+async function restoreRecord(r) {
+  try { await recCol().doc(r.id).update({ deletedAt: null }); }
+  catch (e) { alert("복원 실패. 다시 시도"); }
+}
+async function purgeRecord(r) {
+  try { await recCol().doc(r.id).delete(); } catch (e) { return false; }
+  const ids = [r.poster && r.poster.id, ...(r.stills || []).map(s => s.id), ...(r.memoPhotos || []).map(s => s.id)].filter(Boolean);
+  for (const id of ids) { try { await assets.delete(id); } catch (e) {} }
+  return true;
+}
+let purged = false;
+async function autoPurge() {
+  if (purged || archiveState !== "ready") return; purged = true;
+  const old = records.filter(r => r.deletedAt && Date.now() - r.deletedAt > TRASH_DAYS * DAY);
+  for (const r of old) await purgeRecord(r);
+}
+
+/* ----- archive views: list / calendar / recap ----- */
+const datedRecs = () => live().filter(r => /^\d{4}-\d{2}-\d{2}$/.test(r.date || ""));
+const avg = a => a.length ? a.reduce((s, r) => s + (+r.rating || 0), 0) / a.length : 0;
+const byScore = (a, dir) => [...a].sort((x, y) => dir * ((+y.rating || 0) - (+x.rating || 0)) || (y.date || "").localeCompare(x.date || ""));
+/* every record that shares the best (dir 1) or worst (dir -1) rating */
+function ties(arr, dir) {
+  if (!arr.length) return [];
+  const vals = arr.map(r => +r.rating || 0), v = dir > 0 ? Math.max(...vals) : Math.min(...vals);
+  return byScore(arr.filter(r => (+r.rating || 0) === v), 1);
+}
+/* top 5, plus anyone tied with fifth place; ranks shared by equal ratings */
+function topWithTies(arr) {
+  const sorted = byScore(arr, 1); if (sorted.length <= 5) return sorted;
+  const cut = +sorted[4].rating || 0; return sorted.filter(r => (+r.rating || 0) >= cut);
+}
+const rankOf = (arr, r) => 1 + arr.filter(x => (+x.rating || 0) > (+r.rating || 0)).length;
+const lowGroup = mr => { const b = ties(mr, 1), w = ties(mr, -1); return w.length && (+w[0].rating) < (+b[0].rating) ? w : []; };
+const titlesOf = g => g.map(r => r.movieTitle || "제목 없음").join(", ");
+/* the most telling colour of a film's poster (read once, then cached); falls back to the card colour */
+const toneCache = {}, toneLoading = new Set(); let toneT = 0;
+function posterTone(r, fallback) {
+  const fb = fallback || (r && r.color) || "#3DDBC4", id = r && r.poster && r.poster.id;
+  if (!id) return fb;
+  if (toneCache[id]) return toneCache[id];
+  if (!toneLoading.has(id)) {
+    toneLoading.add(id);
+    const im = new Image();
+    im.onload = () => { try { toneCache[id] = extractColors(im)[0] || fb; } catch (e) { toneCache[id] = fb; }
+      clearTimeout(toneT); toneT = setTimeout(() => { if (step >= 4) renderArchive(); }, 80); };
+    im.onerror = () => { toneCache[id] = fb; };
+    im.src = "/_blob/" + id;
+  }
+  return fb;
+}
+const toneStyle = c => { const on = palette(c).on; return `background:${c};color:${on}`; };
+const recapColor = mr => { const b = ties(mr, 1).sort((x, y) => (y.date || "").localeCompare(x.date || "")); return b[0] ? posterTone(b[0], b[0].color || S.color) : S.color; };
+const madeDate = r => { const t = r.createdAt || r.savedAt; return t ? localDate(new Date(t)) : ""; };
+function renderArchive() {
+  if (step === 6) return renderHome();
+  if (step === 7) return renderRecapScreen();
+  if (step === 8) return renderProfile();
+  if (step !== 4) return;
+  const P = $("#panel");
+  const head = `<div class="scr-h"><button type="button" class="back" id="scrBack" aria-label="홈으로">←</button><h2>보관함</h2><span class="r" style="color:var(--muted);font-size:13px">${live().length}개</span></div>`;
+  let body = "";
+  if (archiveState === "off") body = `<div class="empty">보관함은 claude.ai에 로그인한 상태에서 사용 가능<br>지금은 이미지 저장만 가능</div>`;
+  else if (archiveState === "loading" && !records.length) body = `<div class="empty">불러오는 중…</div>`;
+  else if (archiveState === "timeout" && !records.length) body = `<div class="empty">보관함에 연결하지 못함. 잠시 후 다시 열기</div>`;
+  if (archView === "recap") archView = "list";
+  const tabs = [["list", "목록"], ["cal", "캘린더"], ["recap", "결산"], ["trash", "휴지통" + (trashed().length ? " " + trashed().length : "")]];
+  P.innerHTML = head + `<div class="chiprow" role="tablist" aria-label="보관함 보기">${tabs.map(([k, t]) => `<button type="button" class="nchip" role="tab" data-view="${k}" aria-selected="${archView === k}">${t}</button>`).join("")}</div><div id="archBody"></div>`;
+  $("#scrBack").onclick = () => go(6);
+  P.querySelectorAll("[data-view]").forEach(b => b.onclick = () => { if (b.dataset.view === "recap") { go(7); return; } archView = b.dataset.view; renderArchive(); });
+  if (body) { $("#archBody").innerHTML = body; return; }
+  if (archView === "trash") renderTrash();
+  else if (!records.length) $("#archBody").innerHTML = `<div class="empty">아직 저장한 기록 없음<br>＋에서 만들고 ‘보관함에 저장’</div>`;
+  else if (archView === "cal") renderCalendar(); else renderList();
+}
+/* star burst path, like the splash graphics */
+function starPath(cx, cy, n, ro, ri, rot = 0) {
+  let d = ""; for (let i = 0; i < n * 2; i++) { const r = i % 2 ? ri : ro, a = Math.PI * i / n + rot; d += (i ? "L" : "M") + (cx + r * Math.cos(a)).toFixed(1) + " " + (cy + r * Math.sin(a)).toFixed(1); }
+  return d + "Z";
+}
+const burst = (size, color = "#000", n = 12) => `<svg class="burst" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" aria-hidden="true"><path d="${starPath(size / 2, size / 2, n, size / 2 - 1, size / 10)}" fill="${color}"/></svg>`;
+
+/* ----- home ----- */
+function renderHome() {
+  const P = $("#panel"), ym = today().slice(0, 7), { Y, M, days } = monthParts(ym), dNow = +today().slice(8, 10);
+  const mr = datedRecs().filter(r => r.date.startsWith(ym)), goal = Math.max(1, +S.goal || 8), n = mr.length, bestG = ties(mr, 1);
+  const recent = [...datedRecs()].sort((a, b) => b.date.localeCompare(a.date) || (b.savedAt || 0) - (a.savedAt || 0)).slice(0, 3);
+  const pd = new Date(Y, M - 2, 1), prevYm = `${pd.getFullYear()}-${pad2(pd.getMonth() + 1)}`, prevRecs = datedRecs().filter(r => r.date.startsWith(prevYm));
+  const rpMonth = prevRecs.length ? prevYm : ym, rpRecs = prevRecs.length ? prevRecs : mr;
+  const now = Date.now(), t = r => new Date(r.date + "T12:00").getTime();
+  const wk = [3, 2, 1, 0].map(k => { const rs = datedRecs().filter(r => t(r) > now - (k + 1) * 7 * DAY && t(r) <= now - k * 7 * DAY); return rs.length ? avg(rs) : null; });
+  const last4 = datedRecs().filter(r => t(r) > now - 28 * DAY);
+  const pts = wk.map((v, i) => v == null ? null : [8 + i * 44, 44 - (v - .5) / 4.5 * 38]).filter(Boolean);
+  const line = pts.length > 1 ? `<polyline points="${pts.map(p => p.map(x => x.toFixed(1)).join(",")).join(" ")}" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>` + pts.map(p => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="3" fill="currentColor"/>`).join("")
+    : `<line x1="8" y1="30" x2="140" y2="30" stroke="currentColor" stroke-width="2" stroke-dasharray="4 5"/>`;
+  const weeks = monthParts(ym).weeks, prog = dNow / days;
+  const dots = Array.from({ length: weeks + 1 }, (_, i) => `<i class="${i / weeks <= prog ? "on" : ""}"></i>`).join("");
+  const name = (S.handle || "").trim() || "친구";
+  const avatars = byScore(rpRecs, 1).slice(0, 2).map((r, i) => `<span style="width:24px;height:24px;border-radius:50%;border:2px solid #000;margin-left:${i ? -8 : 0}px;background:#333 center/cover;background-image:url('${posterUrl(r)}')"></span>`).join("")
+    + (rpRecs.length > 2 ? `<span style="width:24px;height:24px;border-radius:50%;background:#000;color:#fff;font-size:10px;margin-left:-8px;display:flex;align-items:center;justify-content:center">+${rpRecs.length - 2}</span>` : "");
+  P.innerHTML = `
+    <div style="font-size:30px;font-weight:900;letter-spacing:-0.02em;margin-top:6px">안녕, ${esc(name)} 👋</div>
+    ${archiveState === "off" ? `<p class="hint">보관함과 통계는 claude.ai에 로그인한 상태에서 사용 가능</p>` : ""}
+    <div style="font-size:12px;color:var(--muted);margin-top:10px">이번 달 목표</div>
+    <div style="display:flex;align-items:baseline;gap:6px"><b style="font-size:20px">${n}</b><span style="font-size:13px;color:var(--muted)">/ ${goal}편</span></div>
+    <div style="height:6px;background:#333;border-radius:9px;margin:6px 0 14px"><div style="width:${Math.min(100, n / goal * 100).toFixed(1)}%;height:100%;background:#fff;border-radius:9px"></div></div>
+    <button type="button" class="ncard y" id="hRecap">
+      <span class="ct">${M}월 결산</span><span class="cs" style="padding-right:70px">${n ? `${n}편 · 평균 ★${avg(mr).toFixed(1)} · 최고 ${esc(cut(titlesOf(bestG), 16))}` : "이번 달 첫 기록을 남겨 보세요"}</span>
+      ${burst(62, "currentColor")}
+      <span class="track"><span class="fill" style="width:calc(${(prog * 100).toFixed(1)}% - 8px)"></span>${dots}</span>
+    </button>
+    <div class="home-grid">
+      <button type="button" class="ncard p" id="hRecent" style="min-height:252px">
+        <span class="ct">최근<br>기록</span>
+        <span style="display:block;flex:1;min-height:0;overflow:hidden">${recent.length ? recent.map(r => `<span style="display:block;margin-top:11px;font-size:13px;font-weight:800"><span class="hdot"></span>${esc(fmtDate(r.date).slice(5))}</span><span style="display:block;font-size:11.5px;margin-left:14px;line-height:1.35">${esc(cut(r.movieTitle, 11))} ★${(+r.rating).toFixed(1)}</span>`).join("") : `<span class="cs" style="margin-top:14px">아직 기록 없음</span>`}</span>
+        <span style="display:block;flex:none;padding-top:8px;font-size:12px;font-weight:800">전체 보기 ›</span>
+      </button>
+      <div class="home-col">
+        <button type="button" class="ncard b" id="hReplay" style="flex:1">
+          <span class="ct">리플레이</span><span class="cs">${+rpMonth.slice(5)}월 결산 영상</span>
+          <span style="display:flex;align-items:center;margin-top:14px"><b style="font-size:17px">${prevRecs.length ? "▶ 보기" : `D-${days - dNow}`}</b><span style="margin-left:auto;display:flex">${avatars}</span></span>
+        </button>
+        <button type="button" class="ncard g" id="hAvg" style="flex:1">
+          <span class="ct">평균 별점</span><span class="cs">최근 4주 · ★${last4.length ? avg(last4).toFixed(1) : "-"}</span>
+          <svg width="150" height="50" viewBox="0 0 150 50" style="margin-top:6px;max-width:100%" aria-hidden="true">${line}</svg>
+        </button>
+      </div>
+    </div>
+    <button type="button" class="wpill" id="hTrash">휴지통 (${trashed().length}) <span>→</span></button>`;
+  $("#hRecap").onclick = () => { recapMonth = ym; go(7); };
+  $("#hRecent").onclick = () => { archView = "list"; go(4); };
+  $("#hReplay").onclick = () => { if (rpRecs.length) openReplay(rpMonth); else { recapMonth = ym; go(7); } };
+  $("#hAvg").onclick = () => { archView = "cal"; go(4); };
+  $("#hTrash").onclick = () => { archView = "trash"; go(4); };
+}
+
+/* ----- monthly recap screen ----- */
+const RANK_C = ["", "var(--Y)", "var(--P)", "var(--G)", "var(--B)", "#fff"];
+function renderRecapScreen() {
+  const P = $("#panel");
+  const all = [...new Set(datedRecs().map(r => r.date.slice(0, 7)))].sort().reverse();
+  if (!all.includes(recapMonth) && all.length) recapMonth = all[0];
+  const { Y, M } = monthParts(recapMonth), curY = recapMonth.slice(0, 4);
+  const years = [...new Set(all.map(m => m.slice(0, 4)))], monthsOfY = all.filter(m => m.startsWith(curY));
+  const mr = datedRecs().filter(r => r.date.startsWith(recapMonth));
+  const weekly = weeklyCounts(recapMonth, mr), mx = Math.max(1, ...weekly), maxW = weekly.indexOf(Math.max(...weekly)) + 1;
+  const bestG = ties(mr, 1), lowG = lowGroup(mr), top = topWithTies(mr);
+  const tabs = [["list", "목록"], ["cal", "캘린더"], ["recap", "결산"], ["trash", "휴지통" + (trashed().length ? " " + trashed().length : "")]];
+  P.innerHTML = `<div class="scr-h"><button type="button" class="back" id="scrBack" aria-label="홈으로">←</button><h2>보관함</h2><span class="r" style="color:var(--muted);font-size:13px">${live().length}개</span></div>
+    <div class="chiprow" role="tablist" aria-label="보관함 보기">${tabs.map(([k, t]) => `<button type="button" class="nchip" role="tab" data-view="${k}" aria-selected="${k === "recap"}">${t}</button>`).join("")}</div>
+    ${all.length ? `<div class="mpick"><select id="yearSel" aria-label="연도">${years.map(y => `<option value="${y}" ${y === curY ? "selected" : ""}>${y}년</option>`).join("")}</select>
+      <select id="monthSel" aria-label="월">${monthsOfY.map(mo => `<option value="${mo}" ${mo === recapMonth ? "selected" : ""}>${+mo.slice(5)}월</option>`).join("")}</select>
+      ${mr.length ? `<button type="button" class="nchip" id="rZip" style="margin-left:auto">ZIP ↓</button>` : ""}</div>` : ""}
+    ${mr.length ? `
+    <div class="ncard y rhero" style="${toneStyle(recapColor(mr))}"><span class="kick">MONTHLY REPLAY</span><span class="big">${M}월의<br>영화 결산</span>${burst(96, palette(recapColor(mr)).on)}
+      <span class="chs"><span>${mr.length}편</span><span>평균 ★${avg(mr).toFixed(1)}</span></span></div>
+    <div style="font-size:16px;font-weight:900;margin:18px 2px 10px">TOP ${Math.min(5, top.length)}${top.length > 5 ? ` <span style="font-size:12px;color:var(--muted);font-weight:500">공동 순위 포함 ${top.length}편</span>` : ""}</div>
+    ${top.map(r => { const rk = rankOf(mr, r); return `<button type="button" class="rk-row" data-open="${esc(r.id)}"><span class="rk" style="${toneStyle(posterTone(r))}">${rk}</span><span class="pt" style="background-image:url('${posterUrl(r)}')"></span><b>${esc(r.movieTitle)}</b><span class="sc">★${(+r.rating).toFixed(1)}</span></button>`; }).join("")}
+    <div class="hilo2">
+      <div class="ncard g" style="${toneStyle(posterTone(bestG[0]))}"><span class="cs" style="margin:0;font-weight:700">가장 높은 별점${bestG.length > 1 ? ` · ${bestG.length}편` : ""}</span><span class="ct" style="margin-top:4px">★ ${(+bestG[0].rating).toFixed(1)}</span><span class="cs">${esc(titlesOf(bestG))}</span></div>
+      ${lowG.length ? `<div class="ncard p" style="${toneStyle(posterTone(lowG[0]))}"><span class="cs" style="margin:0;font-weight:700">가장 낮은 별점${lowG.length > 1 ? ` · ${lowG.length}편` : ""}</span><span class="ct" style="margin-top:4px">★ ${(+lowG[0].rating).toFixed(1)}</span><span class="cs">${esc(titlesOf(lowG))}</span></div>` : ""}
+    </div>
+    <div class="ncard b" style="margin-top:10px"><span style="display:flex"><span class="ct">주별 관람</span><span class="cs" style="margin:0 0 0 auto">최다 ${maxW}주차</span></span>
+      <span class="wk">${weekly.map(n => `<i class="${n === mx && n ? "max" : ""}" style="height:${Math.max(6, n / mx * 100)}%"></i>`).join("")}</span>
+      <span class="wk-x">${weekly.map((_, i) => `<span>${i + 1}주</span>`).join("")}</span></div>
+    <button type="button" class="wpill" id="rPlay">리플레이 다시 보기 <span>▶</span></button>
+    <p class="msg" id="recapMsg" role="status"></p>` : `<div class="empty">${Y}년 ${M}월 기록 없음<br>＋에서 첫 기록을 남겨 보세요</div>`}`;
+  $("#scrBack").onclick = () => go(6);
+  P.querySelectorAll("[data-view]").forEach(b => b.onclick = () => { if (b.dataset.view === "recap") return; archView = b.dataset.view; go(4); });
+  const ys = $("#yearSel"); if (ys) ys.onchange = e => { recapMonth = all.find(m => m.startsWith(e.target.value)) || recapMonth; renderRecapScreen(); };
+  const ms = $("#monthSel"); if (ms) ms.onchange = e => { recapMonth = e.target.value; renderRecapScreen(); };
+  P.querySelectorAll("[data-open]").forEach(b => b.onclick = () => openRecord(records.find(r => r.id === b.dataset.open)));
+  const rp = $("#rPlay"); if (rp) rp.onclick = () => openReplay(recapMonth);
+  const rz = $("#rZip");
+  if (rz) rz.onclick = () => busy(async () => {
+    needH2C();
+    const cards = [["결산_표지", recapCover(recapMonth, mr)], [`${M}월_TOP`, recapTop(recapMonth, mr)], ["이달의_기록", recapMonthly(recapMonth, mr)]], files = [];
+    for (let i = 0; i < cards.length; i++) { $("#overlay").textContent = `이미지 만드는 중… ${i + 1} / 3`; files.push({ name: `${Y}_${pad2(M)}_결산_${i + 1}_${cards[i][0]}.png`, blob: await renderPNG(cards[i][1]) }); }
+    const r = await saveZip(`${Y}_${pad2(M)}_월말결산.zip`, files);
+    setMsgEl($("#recapMsg"), r === "saved" ? "결산 카드뉴스 3장 ZIP 파일 1개로 저장 완료" : "저장 취소됨");
+  }, "결산 카드뉴스 만드는 중…", (t, e) => setMsgEl($("#recapMsg"), t, e));
+}
+
+/* ----- profile ----- */
+function renderProfile() {
+  const P = $("#panel");
+  P.innerHTML = `<div class="scr-h"><button type="button" class="back" id="scrBack" aria-label="홈으로">←</button><h2>내 정보</h2></div>
+    <div class="field"><label for="pHandle">계정 이름 또는 작성자</label><input type="text" id="pHandle" value="${esc(S.handle)}" maxlength="30" placeholder="예: film.log"><p class="hint">홈 인사와 카드 오른쪽 아래 태그에 사용</p></div>
+    <div class="field"><label for="pGoal">이번 달 목표 (편)</label><input type="number" id="pGoal" min="1" max="99" value="${+S.goal || 8}"></div>`;
+  $("#scrBack").onclick = () => go(6);
+  $("#pHandle").addEventListener("input", e => { S.handle = e.target.value; saveDraft(); });
+  $("#pGoal").addEventListener("input", e => { S.goal = Math.max(1, Math.min(99, parseInt(e.target.value, 10) || 8)); saveDraft(); });
+}
+
+/* ----- splash: words float up; left alone, the big star changes colour and the stars drift and bump ----- */
+let spStop = null, reelPosters = false;
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+/* every visit: four colours drawn at random from the colours of the person's own records become the app's neon colours */
+let paletteSet = false;
+function applySessionPalette() {
+  if (paletteSet) return;
+  const pool = [...new Set(live().map(r => (r.color || "").toUpperCase()).filter(c => /^#[0-9A-F]{6}$/.test(c)))];
+  if (!pool.length) return;
+  paletteSet = true;
+  let picks = shuffle(pool);
+  while (picks.length < 4) picks = picks.concat(shuffle(pool));
+  ["--Y", "--P", "--G", "--B"].forEach((v, i) => {
+    document.documentElement.style.setProperty(v, picks[i]);
+    document.documentElement.style.setProperty(v + "-on", palette(picks[i]).on);
+  });
+}
+/* three film strips drifting across the top; frames show the person's posters once the archive loads */
+function fillReels() {
+  const box = $("#spReels"); if (!box) return;
+  const posters = live().filter(r => r.poster && r.poster.id).map(posterUrl);
+  const css = getComputedStyle(document.documentElement), cols = ["--Y", "--P", "--G", "--B"].map(v => css.getPropertyValue(v).trim() || "#EDE33A");
+  // every film in a random order on each strip, never the same poster twice in a row
+  const randomRun = n => { const out = []; while (out.length < n) { const bag = shuffle(posters); if (out.length && bag.length > 1 && bag[0] === out[out.length - 1]) bag.push(bag.shift()); out.push(...bag); } return out.slice(0, n); };
+  box.innerHTML = [0, 1, 2].map(k => {
+    const run = posters.length ? randomRun(12) : [];
+    const frames = Array.from({ length: 12 }, (_, i) => {
+      const u = run[i] || "", c = cols[Math.floor(Math.random() * 4)];
+      return `<i class="frm" style="${u ? `background-image:url('${u}')` : `background:linear-gradient(160deg, ${c} 0%, ${c}88 55%, #151515 100%)`}"></i>`;
+    }).join("");
+    return `<div class="reel"><div class="reel-run">${frames}${frames}</div></div>`;
+  }).join("");
+}
+function initSplash() {
+  fillReels();
+  spStop = () => {};
+  $("#spGo").onclick = () => { $("#splash").classList.add("off"); go(6); };
+}
+function showSplash() {
+  if (spStop) spStop();
+  const old = $("#splash"), fresh = old.cloneNode(true); fresh.classList.remove("off"); old.replaceWith(fresh); initSplash();
+}
+/* each record's number within its month (by watch date), like the caption numbering */
+function recNo(r) {
+  const ym = (r.date || "").slice(0, 7); if (!ym) return "";
+  const list = live().filter(x => (x.date || "").slice(0, 7) === ym).sort((a, b) => a.date.localeCompare(b.date) || (a.createdAt || a.savedAt || 0) - (b.createdAt || b.savedAt || 0));
+  return circled(list.findIndex(x => x.id === r.id) + 1);
+}
+function ticketHTML(r, full = true) {
+  const tc = posterTone(r), on = palette(tc).on, perf = on === "#FFFFFF" ? "rgba(255,255,255,.45)" : "rgba(0,0,0,.35)";
+  return `<article class="ticket" style="--tc:${tc};--on:${on};--perf:${perf}">
+    <div class="tk-stub"><span class="pt" style="${bg(posterUrl(r))}"></span></div>
+    <div class="tk-body"><span class="tk-kick">ADMIT ONE · FILM LOG</span><b class="tk-title">${esc(r.movieTitle || "제목 없음")}</b>
+      <div class="tk-meta"><span><small>관람일</small><b>${esc(fmtDate(r.date)) || "-"}</b></span><span><small>좌석</small><b>★ ${(+r.rating || 0).toFixed(1)}</b></span><span><small>NO.</small><b>${recNo(r)}</b></span></div>
+      ${r.review ? `<span class="tk-rv">“${esc(r.review)}”</span>` : ""}
+      <div class="tk-acts"><button type="button" class="main" data-open="${esc(r.id)}">열기${full ? "" : " →"}</button>${full ? `<button type="button" data-del="${esc(r.id)}">휴지통</button>` : ""}</div>
+    </div></article>`;
+}
+function renderList() {
+  const B = $("#archBody");
+  if (!live().length) { B.innerHTML = `<div class="empty">보관함이 비어 있음 · 지운 기록은 휴지통에서 복원</div>`; return; }
+  const list = [...live()].sort((a, b) => (b.date || "").localeCompare(a.date || "") || (b.savedAt || 0) - (a.savedAt || 0));
+  B.innerHTML = `<div class="tix">${list.map(r => ticketHTML(r)).join("")}</div>`;
+  const find = id => records.find(x => x.id === id);
+  B.querySelectorAll("[data-open]").forEach(b => b.onclick = () => openRecord(find(b.dataset.open)));
+  B.querySelectorAll("[data-del]").forEach(b => b.onclick = () => deleteRecord(find(b.dataset.del)));
+}
+/* size the month so every week fits on screen with poster-shaped (2:3) days */
+function calWidth(rows) {
+  const avail = window.innerHeight - $("header.top").offsetHeight - 340;
+  return Math.max(320, Math.round(avail / rows / 1.5 * 7));
+}
+function renderCalendar() {
+  const B = $("#archBody");
+  const [y, m] = calMonth.split("-").map(Number);
+  const first = new Date(y, m - 1, 1), days = new Date(y, m, 0).getDate(), lead = first.getDay();
+  const monthRecs = datedRecs().filter(r => r.date.startsWith(calMonth));
+  const watched = {}, made = {};
+  datedRecs().forEach(r => { (watched[r.date] = watched[r.date] || []).push(r); });
+  live().forEach(r => { const d = madeDate(r); if (d) (made[d] = made[d] || []).push(r); });
+  const td = today();
+  let cells = ["일", "월", "화", "수", "목", "금", "토"].map(d => `<div class="dow">${d}</div>`).join("");
+  for (let i = 0; i < lead; i++) cells += `<div class="day out" aria-hidden="true"></div>`;
+  for (let d = 1; d <= days; d++) {
+    const key = `${calMonth}-${pad2(d)}`, w = watched[key] || [], mk = made[key] || [];
+    const fill = w.length ? `<button type="button" class="dfill" data-day="${key}" aria-pressed="${calSel === key}" aria-label="${d}일 관람: ${esc(w.map(r => r.movieTitle || "제목 없음").join(", "))}" style="${bg(posterUrl(w[0]))}"></button>` : "";
+    cells += `<div class="day ${key === td ? "today" : ""} ${w.length ? "has" : ""}">${fill}<div class="dn"><b>${d}</b>${mk.length ? `<i class="made" title="이날 기록 카드 ${mk.length}개 만듦" aria-label="기록 카드 만든 날"></i>` : ""}</div>${w.length > 1 ? `<span class="more">+${w.length - 1}</span>` : ""}</div>`;
+  }
+  for (let i = (lead + days) % 7; i && i < 7; i++) cells += `<div class="day out" aria-hidden="true"></div>`;
+  const sel = calSel ? (watched[calSel] || []) : [];
+  B.innerHTML = `<div class="cal-head"><button class="btn ghost small" type="button" id="calPrev" aria-label="이전 달">‹</button><b>${y}년 ${m}월</b><button class="btn ghost small" type="button" id="calNext" aria-label="다음 달">›</button>
+      <span class="sum">${monthRecs.length ? `${monthRecs.length}편 · 평균 ★${avg(monthRecs).toFixed(1)}` : "이 달 기록 없음"}</span></div>
+    <div class="cal-wrap"><div class="cal-box" style="width:min(100%, ${calWidth(Math.ceil((lead + days) / 7))}px)"><div class="cal">${cells}</div>
+    <div class="legend"><span><i class="lp"></i>포스터 = 관람한 날</span><span><i class="made"></i>기록 카드 만든 날</span></div></div>
+    <div class="cal-side">${sel.length ? "" : `<p class="hint" style="margin:0">포스터를 누르면 그날 기록이 여기에 표시</p>`}${sel.map(r => ticketHTML(r, false)).join("")}</div></div>`;
+  const shift = k => { const dt = new Date(y, m - 1 + k, 1); calMonth = `${dt.getFullYear()}-${pad2(dt.getMonth() + 1)}`; renderCalendar(); };
+  $("#calPrev").onclick = () => shift(-1); $("#calNext").onclick = () => shift(1);
+  B.querySelectorAll("[data-day]").forEach(b => b.onclick = () => { calSel = calSel === b.dataset.day ? null : b.dataset.day; renderCalendar(); });
+  B.querySelectorAll("[data-open]").forEach(b => b.onclick = () => openRecord(records.find(r => r.id === b.dataset.open)));
+}
+function renderTrashPage() {
+  const P = $("#panel");
+  P.innerHTML = `<div class="arch-head"><div><h2>휴지통</h2><p class="lead" style="margin:0">지운 기록은 ${TRASH_DAYS}일 뒤 자동으로 영구 삭제</p></div></div><div id="archBody"></div>`;
+  if (archiveState === "off") { $("#archBody").innerHTML = `<div class="empty">휴지통은 claude.ai에 로그인한 상태에서 사용 가능</div>`; return; }
+  if (archiveState !== "ready" && !records.length) { $("#archBody").innerHTML = `<div class="empty">불러오는 중…</div>`; return; }
+  renderTrash();
+}
+function renderTrash() {
+  const B = $("#archBody"), list = trashed();
+  if (!list.length) { B.innerHTML = `<div class="empty">휴지통 비어 있음<br>지운 기록은 ${TRASH_DAYS}일 동안 보관 후 영구 삭제</div>`; return; }
+  B.innerHTML = `<div class="recap-acts" style="margin-bottom:12px"><button class="btn ghost small" type="button" id="emptyTrash" style="margin-left:auto">휴지통 비우기</button></div>
+    <ol class="top5" id="trashList">${list.map(r => { const left = Math.max(0, Math.ceil((r.deletedAt + TRASH_DAYS * DAY - Date.now()) / DAY));
+      return `<li><span class="pt2" style="${bg(posterUrl(r))}"></span><span class="ti"><b>${esc(r.movieTitle || "제목 없음")}</b><span>${esc(fmtDate(localDate(new Date(r.deletedAt))))} 삭제 · ${left}일 후 영구 삭제</span></span>
+        <button class="btn small" type="button" data-restore="${esc(r.id)}">복원</button><button class="btn ghost small" type="button" data-purge="${esc(r.id)}">영구 삭제</button></li>`; }).join("")}</ol>
+    <p class="msg" id="trashMsg" role="status"></p>`;
+  const find = id => records.find(x => x.id === id);
+  B.querySelectorAll("[data-restore]").forEach(b => b.onclick = async () => { b.disabled = true; await restoreRecord(find(b.dataset.restore)); setMsgEl($("#trashMsg"), "복원됨 · 목록에서 확인"); });
+  B.querySelectorAll("[data-purge]").forEach(b => b.onclick = async () => { const r = find(b.dataset.purge);
+    if (!confirm(`‘${r.movieTitle || "제목 없음"}’ 영구 삭제? 되돌릴 수 없음`)) return; b.disabled = true;
+    if (!(await purgeRecord(r))) setMsgEl($("#trashMsg"), "삭제 실패. 다시 시도", true); });
+  $("#emptyTrash").onclick = async () => { if (!confirm(`휴지통의 기록 ${list.length}개를 영구 삭제? 되돌릴 수 없음`)) return;
+    $("#emptyTrash").disabled = true; for (const r of list) await purgeRecord(r); };
+}
+function monthParts(ym) {
+  const [Y, M] = ym.split("-").map(Number), lead = new Date(Y, M - 1, 1).getDay(), days = new Date(Y, M, 0).getDate();
+  return { Y, M, lead, days, weeks: Math.ceil((lead + days) / 7) };
+}
+function weeklyCounts(ym, recs) {
+  const { lead, weeks } = monthParts(ym), out = Array(weeks).fill(0);
+  recs.forEach(r => { out[Math.floor((lead + +r.date.slice(8, 10) - 1) / 7)]++; });
+  return out;
+}
+function renderRecap() {
+  const B = $("#archBody");
+  const all = [...new Set(datedRecs().map(r => r.date.slice(0, 7)))].sort().reverse();
+  if (!all.includes(recapMonth)) recapMonth = all[0] || today().slice(0, 7);
+  const curY = recapMonth.slice(0, 4), years = [...new Set(all.map(m => m.slice(0, 4)))];
+  const monthsOfY = all.filter(m => m.startsWith(curY));
+  const mr = datedRecs().filter(r => r.date.startsWith(recapMonth));
+  const { Y, M } = monthParts(recapMonth);
+  const weekly = weeklyCounts(recapMonth, mr), mx = Math.max(1, ...weekly);
+  const bestG = ties(mr, 1), lowG = lowGroup(mr), top = topWithTies(mr);
+  B.innerHTML = `
+    <div class="recap-sec recap-pick"><b>월말 결산</b>
+      <label for="yearSel">연도</label><select class="yearsel" id="yearSel">${(years.length ? years : [curY]).map(y => `<option value="${y}" ${y === curY ? "selected" : ""}>${y}년</option>`).join("")}</select>
+      <label for="monthSel">월</label><select class="yearsel" id="monthSel">${(monthsOfY.length ? monthsOfY : [recapMonth]).map(mo => `<option value="${mo}" ${mo === recapMonth ? "selected" : ""}>${+mo.slice(5)}월</option>`).join("")}</select></div>
+    ${mr.length ? `
+    <div class="stats">
+      <div class="stat"><small>본 영화</small><b>${mr.length}편</b></div>
+      <div class="stat"><small>평균 별점</small><b>★ ${avg(mr).toFixed(1)}</b></div>
+      <div class="stat"><small>가장 높은 별점${bestG.length > 1 ? ` · ${bestG.length}편` : ""}</small><b>★ ${(+bestG[0].rating).toFixed(1)}</b><span title="${esc(titlesOf(bestG))}">${esc(titlesOf(bestG))}</span></div>
+      ${lowG.length ? `<div class="stat"><small>가장 낮은 별점${lowG.length > 1 ? ` · ${lowG.length}편` : ""}</small><b>★ ${(+lowG[0].rating).toFixed(1)}</b><span title="${esc(titlesOf(lowG))}">${esc(titlesOf(lowG))}</span></div>` : ""}
+    </div>
+    <div class="recap-sec"><h3>주별 관람 수</h3>
+      <div class="bars" style="grid-template-columns:repeat(${weekly.length}, 1fr)">${weekly.map(n => `<div class="mbar ${n === mx && n ? "max" : ""}"><span>${n || ""}</span><i style="height:calc((100% - 20px) * ${(n / mx).toFixed(3)})"></i></div>`).join("")}</div>
+      <div class="bars-x" style="grid-template-columns:repeat(${weekly.length}, 1fr)">${weekly.map((_, i) => `<span>${i + 1}주</span>`).join("")}</div></div>
+    <div class="recap-sec"><h3>${M}월 TOP ${Math.min(5, top.length)}${top.length > 5 ? ` (공동 순위 포함 ${top.length}편)` : ""}</h3>
+      <ol class="top5">${top.map(r => `<li><span class="rk">${rankOf(mr, r)}</span><span class="pt2" style="${bg(posterUrl(r))}"></span><span class="ti"><b>${esc(r.movieTitle)}</b><span>★ ${(+r.rating).toFixed(1)} · ${esc(fmtDate(r.date))}${r.review ? " · " + esc(r.review) : ""}</span></span></li>`).join("")}</ol></div>
+    <div class="recap-sec"><h3>결산 카드뉴스와 리플레이</h3>
+      <div class="recap-acts">
+        <button class="btn" type="button" id="recapSave">${M}월 결산 카드뉴스 저장 (3장)</button>
+        <button class="btn ghost" type="button" id="rpPlay">${M}월 리플레이 보기</button>
+      </div>
+      <p class="hint">한 달이 끝나면 그 달의 리플레이가 보관함을 열 때 한 번 자동으로 재생됨</p>
+      <p class="msg" id="recapMsg" role="status"></p></div>` : `<div class="empty">${Y}년 ${M}월 기록 없음</div>`}`;
+  $("#yearSel").onchange = e => { recapMonth = all.find(m => m.startsWith(e.target.value)) || recapMonth; renderRecap(); };
+  $("#monthSel").onchange = e => { recapMonth = e.target.value; renderRecap(); };
+  const rs = $("#recapSave");
+  if (rs) rs.onclick = () => busy(async () => {
+    needH2C();
+    const cards = [["결산_표지", recapCover(recapMonth, mr)], [`${M}월_TOP`, recapTop(recapMonth, mr)], ["이달의_기록", recapMonthly(recapMonth, mr)]], files = [];
+    for (let i = 0; i < cards.length; i++) { $("#overlay").textContent = `이미지 만드는 중… ${i + 1} / 3`; files.push({ name: `${Y}_${pad2(M)}_결산_${i + 1}_${cards[i][0]}.png`, blob: await renderPNG(cards[i][1]) }); }
+    const r = await saveZip(`${Y}_${pad2(M)}_월말결산.zip`, files);
+    setMsgEl($("#recapMsg"), r === "saved" ? "결산 카드뉴스 3장 ZIP 파일 1개로 저장 완료" : "저장 취소됨");
+  }, "결산 카드뉴스 만드는 중…", (t, e) => setMsgEl($("#recapMsg"), t, e));
+  const rp = $("#rpPlay"); if (rp) rp.onclick = () => openReplay(recapMonth);
+}
+
+/* ----- recap card news (1080 × 1350), same look as the movie cards, in the colour of the month's best-rated card ----- */
+const handleTag = () => { const h = (S.handle || "").trim().replace(/^@/, ""); return h ? `<div class="b-tag">${esc(h)}</div>` : ""; };
+const recapStyle = mr => varsStyle({ color: recapColor(mr) });
+function recapCover(ym, mr) {
+  const { Y, M, lead, days, weeks } = monthParts(ym);
+  const byDay = {}; mr.forEach(r => { const d = +r.date.slice(8, 10); (byDay[d] = byDay[d] || []).push(r); });
+  const top = 300, bottom = 1226, dowH = 46, gap = 8, cw = (900 - gap * 6) / 7;
+  const ch = Math.min(cw * 1.5, (bottom - top - dowH - gap * (weeks - 1)) / weeks);
+  const gridH = dowH + weeks * ch + (weeks - 1) * gap, y0 = top + Math.max(0, (bottom - top - gridH) / 2);
+  let cells = ["일", "월", "화", "수", "목", "금", "토"].map((d, c) => `<div class="rc-dow" style="left:${(90 + c * (cw + gap)).toFixed(1)}px;top:${y0.toFixed(1)}px;width:${cw.toFixed(1)}px">${d}</div>`).join("");
+  for (let d = 1; d <= days; d++) {
+    const idx = lead + d - 1, x = 90 + (idx % 7) * (cw + gap), y = y0 + dowH + Math.floor(idx / 7) * (ch + gap), recs = byDay[d];
+    const pos = `left:${x.toFixed(1)}px;top:${y.toFixed(1)}px;width:${cw.toFixed(1)}px;height:${ch.toFixed(1)}px;`;
+    cells += recs ? `<div class="rc-day has img" style="${pos}${bg(posterUrl(byScore(recs, 1)[0]))}"><span class="rc-n">${d}</span>${recs.length > 1 ? `<span class="rc-more">+${recs.length - 1}</span>` : ""}</div>`
+                  : `<div class="rc-day" style="${pos}"><span class="rc-n">${d}</span></div>`;
+  }
+  return `<div class="cn" style="${recapStyle(mr)}"><div class="b-page"></div>
+    <div class="rc-sub">${Y}년 ${M}월 · ${mr.length}편 · 평균 ★${avg(mr).toFixed(1)}</div>
+    <div class="rc-title">${M}월의 <span class="hl">영화 결산</span></div>${cells}${handleTag()}</div>`;
+}
+function recapTop(ym, mr) {
+  const { M } = monthParts(ym), top = topWithTies(mr), n = top.length;
+  const rowH = Math.min(172, (950 - 18 * (n - 1)) / n), k = rowH / 172;
+  return `<div class="cn" style="${recapStyle(mr)}"><div class="b-page"></div><div class="b-head"><span class="hl">${M}월 TOP ${Math.min(5, n)}</span></div>
+    <div class="r-rows">${top.map(r => `<div class="r-row" style="height:${rowH.toFixed(1)}px"><div class="r-rk" style="font-size:${(84 * k).toFixed(1)}px">${rankOf(mr, r)}</div><div class="r-pt img" style="width:${(112 * k).toFixed(1)}px;height:${(168 * k).toFixed(1)}px;${bg(posterUrl(r))}"></div>
+      <div class="r-info" style="font-size:${k.toFixed(3)}em"><b style="font-size:${(44 * k).toFixed(1)}px">${esc(cut(r.movieTitle, 15))}</b><div style="font-size:${(38 * k).toFixed(1)}px">${stars(+r.rating)}<span class="sc" style="font-size:${(34 * k).toFixed(1)}px">${(+r.rating).toFixed(1)}</span></div>${r.review && k > .7 ? `<p style="font-size:${(30 * k).toFixed(1)}px">${esc(cut(r.review, 24))}</p>` : ""}</div></div>`).join("")}</div>${handleTag()}</div>`;
+}
+function recapMonthly(ym, mr) {
+  const weekly = weeklyCounts(ym, mr), mx = Math.max(1, ...weekly), step = 870 / weekly.length;
+  const bars = weekly.map((n, i) => { const h = n / mx * 170; return `<div class="r-bar ${n === mx && n ? "max" : ""}" style="left:${(i * step + (step - 96) / 2).toFixed(1)}px;width:96px;height:${h + 60}px"><i style="height:${Math.max(h, 4)}px"></i>${n ? `<b style="bottom:${h + 12}px">${n}</b>` : ""}<small>${i + 1}주</small></div>`; }).join("");
+  // a group of tied films: their posters side by side and every title
+  const box = (g, lbl, left) => {
+    if (!g.length) return "";
+    const pw = g.length === 1 ? 150 : Math.max(56, Math.min(96, 150 / Math.min(g.length, 3) + 30));
+    const posters = g.slice(0, 3).map((r, i) => `<div class="r-pt img" style="position:absolute;left:${i * (pw * .55)}px;top:${i * 10}px;width:${pw.toFixed(1)}px;height:${(pw * 1.5).toFixed(1)}px;${bg(posterUrl(r))}"></div>`).join("");
+    const pwrap = pw + (Math.min(g.length, 3) - 1) * pw * .55;
+    const fs = g.length > 2 ? 26 : g.length > 1 ? 30 : 36;
+    return `<div class="r-hilo" style="left:${left}px"><div style="position:relative;flex:none;width:${pwrap.toFixed(1)}px;height:${(pw * 1.5 + 20).toFixed(1)}px">${posters}</div>
+      <div style="min-width:0"><small>${lbl}${g.length > 1 ? ` · ${g.length}편` : ""}</small><b style="font-size:${fs}px">${g.map(r => esc(cut(r.movieTitle, 14))).join("<br>")}</b><span>★ ${(+g[0].rating).toFixed(1)}</span></div></div>`;
+  };
+  return `<div class="cn" style="${recapStyle(mr)}"><div class="b-page"></div><div class="b-head"><span class="hl">이달의 기록</span></div>
+    <div class="r-statbox" style="left:90px"><small>본 영화</small><b>${mr.length}편</b></div>
+    <div class="r-statbox" style="left:560px"><small>평균 별점</small><b>★ ${avg(mr).toFixed(1)}</b></div>
+    <div class="r-chart" style="top:520px;height:290px">${bars}</div>${box(ties(mr, 1), "가장 높은 별점", 90)}${box(lowGroup(mr), "가장 낮은 별점", 560)}${handleTag()}</div>`;
+}
+
+/* ----- monthly replay (story-style, auto-advancing) ----- */
+const reduceMotion = () => window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+let rp = null;
+function openReplay(month) {
+  const recs = datedRecs().filter(r => r.date.startsWith(month));
+  if (!recs.length) return;
+  const m = +month.slice(5, 7), bestG = ties(recs, 1), lowG = lowGroup(recs);
+  const col = recapColor(recs), p = palette(col);
+  const group = (g, kick, color, w) => g.length === 1
+    ? `<div class="rp-kicker a1">${kick}</div><div class="rp-poster zoom" style="${w ? "width:" + w + ";" : ""}${bg(posterUrl(g[0]))}"></div><div class="rp-mid a2">${esc(g[0].movieTitle)}</div><div class="rp-stars a3"${color ? ` style="color:${color}"` : ""}>★ ${(+g[0].rating).toFixed(1)}</div>${g[0].review ? `<div class="rp-sub a4">“${esc(g[0].review)}”</div>` : ""}`
+    : `<div class="rp-kicker a1">${kick} · ${g.length}편</div><div class="rp-grid" style="grid-template-columns:repeat(${Math.min(g.length, 3)}, 1fr)">${g.slice(0, 9).map((r, i) => `<i style="animation-delay:${.1 + i * .12}s;${bg(posterUrl(r))}"></i>`).join("")}</div><div class="rp-mid a2">${g.map(r => esc(r.movieTitle)).join(" · ")}</div><div class="rp-stars a3"${color ? ` style="color:${color}"` : ""}>★ ${(+g[0].rating).toFixed(1)}</div>`;
+  const slides = [
+    `<div class="rp-kicker a1">${month.slice(0, 4)} · MONTHLY REPLAY</div><div class="rp-mid a2">${m}월의 영화 기록</div><div class="rp-big a3" data-count="${recs.length}">${recs.length}</div><div class="rp-sub a4">편 관람, 카드뉴스로 기록</div>`,
+    `<div class="rp-kicker a1">평균 별점</div><div class="rp-big a2" data-count="${avg(recs).toFixed(1)}" data-dec="1">${avg(recs).toFixed(1)}</div><div class="rp-stars a3" style="color:${p.onDark}">${"★".repeat(Math.round(avg(recs)))}<span style="opacity:.3">${"★".repeat(5 - Math.round(avg(recs)))}</span></div><div class="rp-sub a4">${recs.length}편의 별점 평균</div>`,
+    group(bestG, "이달 가장 재밌게 본 영화", p.onDark),
+    lowG.length ? group(lowG, "이달 가장 아쉬웠던 영화", "", "44%") : null,
+    `<div class="rp-kicker a1">${m}월에 본 영화들</div><div class="rp-grid">${byScore(recs, 1).slice(0, 9).map((r, i) => `<i style="animation-delay:${.1 + i * .12}s;${bg(posterUrl(r))}" title="${esc(r.movieTitle)}"></i>`).join("")}</div><div class="rp-sub a4">다음 달도 기록하기</div><div class="rp-end a4"><button type="button" data-act="recap">결산 보기</button><button type="button" data-act="close">닫기</button></div>`
+  ].filter(Boolean);
+  const R = $("#replay");
+  R.innerHTML = `<div class="rp-stage" style="background:radial-gradient(120% 80% at 20% 0%, ${p.acc} 0%, #191919 62%)">
+    <div class="rp-bars">${slides.map(() => "<i><b></b></i>").join("")}</div>
+    <button class="rp-close" type="button" aria-label="리플레이 닫기">×</button>
+    ${slides.map((s, i) => `<section class="rp-slide" aria-label="${i + 1} / ${slides.length}">${s}</section>`).join("")}
+    <button class="rp-tap prev" type="button" aria-label="이전"></button><button class="rp-tap next" type="button" aria-label="다음"></button></div>`;
+  R.classList.add("on");
+  rp = { i: -1, n: slides.length, timer: 0, last: document.activeElement };
+  R.querySelector(".rp-close").onclick = closeReplay;
+  R.querySelector(".rp-tap.prev").onclick = () => showSlide(rp.i - 1);
+  R.querySelector(".rp-tap.next").onclick = () => showSlide(rp.i + 1);
+  R.querySelectorAll("[data-act]").forEach(b => b.onclick = () => { closeReplay(); if (b.dataset.act === "recap") { recapMonth = month; go(7); } });
+  showSlide(0);
+  R.querySelector(".rp-close").focus();
+}
+function countUp(el) {
+  const target = parseFloat(el.dataset.count), dec = +(el.dataset.dec || 0);
+  if (reduceMotion() || !isFinite(target)) { el.textContent = target.toFixed(dec); return; }
+  const t0 = performance.now(), dur = 900;
+  const tick = t => { const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3); el.textContent = (target * e).toFixed(dec); if (k < 1 && rp) requestAnimationFrame(tick); };
+  requestAnimationFrame(tick);
+}
+function showSlide(i) {
+  if (!rp) return;
+  if (i < 0) i = 0;
+  if (i >= rp.n) { closeReplay(); return; }
+  rp.i = i; clearTimeout(rp.timer);
+  const R = $("#replay");
+  R.querySelectorAll(".rp-slide").forEach((s, k) => s.classList.toggle("on", k === i));
+  R.querySelectorAll(".rp-bars b").forEach((b, k) => { b.style.transition = "none"; b.style.width = k < i ? "100%" : "0"; });
+  const cur = R.querySelectorAll(".rp-bars b")[i];
+  if (i < rp.n - 1) {
+    void cur.offsetWidth; cur.style.transition = "width 4.2s linear"; cur.style.width = "100%";
+    rp.timer = setTimeout(() => showSlide(i + 1), 4200);
+  } else cur.style.width = "100%";
+  R.querySelectorAll(".rp-tap").forEach(t => { t.hidden = i === rp.n - 1; });
+  R.querySelectorAll(".rp-slide.on [data-count]").forEach(countUp);
+}
+function closeReplay() {
+  if (!rp) return; clearTimeout(rp.timer);
+  const last = rp.last; rp = null;
+  const R = $("#replay"); R.classList.remove("on"); R.innerHTML = "";
+  if (last && last.focus) last.focus();
+}
+document.addEventListener("keydown", e => {
+  if (!rp) return;
+  if (e.key === "Escape") { e.preventDefault(); closeReplay(); }
+  if (e.key === "ArrowRight") showSlide(rp.i + 1);
+  if (e.key === "ArrowLeft") showSlide(rp.i - 1);
+});
+/* when a month has ended, its replay plays once by itself */
+let autoChecked = false;
+function maybeAutoReplay() {
+  if (autoChecked || archiveState !== "ready") return;
+  autoChecked = true;
+  const cur = today().slice(0, 7);
+  const done = [...new Set(datedRecs().map(r => r.date.slice(0, 7)))].filter(mo => mo < cur).sort();
+  const last = done[done.length - 1]; if (!last) return;
+  let seen = [];
+  try { seen = JSON.parse(localStorage.getItem("filmlog-replay-seen") || "[]"); } catch (e) {}
+  if (seen.includes(last)) return;
+  try { localStorage.setItem("filmlog-replay-seen", JSON.stringify(seen.concat(last).slice(-24))); } catch (e) {}
+  openReplay(last);
+}
+
+async function initCaps() {
+  if (!(window.claude && typeof window.claude.use === "function")) { archiveState = "off"; renderArchive(); return; }
+  try {
+    const [d, u, a, dl] = await Promise.all(["db", "user", "assets", "downloads"].map(n => window.claude.use(n).catch(() => null)));
+    downloads = dl;
+    if (!d || !u || !a) { archiveState = "off"; renderArchive(); return; }
+    const id = await u.id();
+    if (!id) { archiveState = "off"; renderArchive(); return; }
+    db = d; assets = a; uid = id;
+    $("#saveArch").hidden = false;
+    prefsRef = db.collection("data/users/" + uid + "/meta/settings").doc("profile");
+    prefsRef.get().then(snap => {
+      if (!snap || !snap.exists) { saveDraft(); return; }
+      const p = snap.data() || {};
+      let changed = false;
+      if (p.draft && (+p.at || 0) > (+S._t || 0)) { try { S = Object.assign(blank(), JSON.parse(p.draft)); changed = true; } catch (e) {} }
+      if (p.handle && !S.handle) { S.handle = p.handle; changed = true; }
+      if (p.goal && (!S.goal || S.goal === 8)) { S.goal = +p.goal; changed = true; }
+      if (changed) { try { localStorage.setItem(DRAFT_KEY, JSON.stringify(S)); } catch (e) {} if (step >= 4) renderArchive(); else { renderPanel(); renderPreview(); } }
+      else if ((+S._t || 0) > (+p.at || 0)) saveDraft();
+    }).catch(() => {});
+    const timer = setTimeout(() => { if (archiveState === "loading") { archiveState = "timeout"; renderArchive(); } }, 10000);
+    recCol().orderBy("savedAt", "desc").limit(300).onSnapshot(snap => {
+      records = snap.docs.filter(x => x.exists).map(x => Object.assign({ id: x.id }, x.data()));
+      if (!(snap.metadata && snap.metadata.fromCache)) { clearTimeout(timer); archiveState = "ready"; }
+      applySessionPalette();
+      renderSteps(); renderArchive(); maybeAutoReplay(); autoPurge();
+      if (!reelPosters && !$("#splash").classList.contains("off") && live().some(r => r.poster && r.poster.id)) { reelPosters = true; fillReels(); }
+    }, () => { clearTimeout(timer); archiveState = "timeout"; renderArchive(); });
+  } catch (e) { archiveState = "off"; renderArchive(); }
+}
+
+/* ================= boot ================= */
+$("#hdrBack").onclick = () => go(6);
+const toBig = () => $("#previewPane").scrollIntoView({ behavior: "smooth", block: "start" });
+$("#miniBig").onclick = toBig;
+$("#miniBig").onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toBig(); } };
+go(6); initSplash();
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { hCache.clear(); renderPreview(); });
+initCaps();
+})();
+</script>
+</body>
+</html>
