@@ -6,8 +6,8 @@
 감상을 쓰는 시간보다 디자인을 손보는 시간이 더 길었고, 손으로 맞추다 보니 게시물마다 색·글꼴·글자 위치가 조금씩 달라졌습니다.
 그래서 **쓰는 순서가 곧 카드 순서**가 되는 생성기를 만들었습니다.
 
-- **바로 써 보기 (카드 만들기)**: https://깃허브아이디.github.io/filmlog/
-- **전체 기능 데모 (보관함·캘린더·결산 포함, claude.ai)**: 아티팩트 공유 링크
+- **바로 써 보기 (카드 만들기)**: https://lizzyojinau.github.io/filmlog/
+- **전체 기능 데모 (보관함·캘린더·결산 포함, claude.ai)**: https://claude.ai/artifact/CB3NAQEH22vKE4kvRkwY83?sk=OqD73Tyoc72BowEI5ph7Yg
 
 <p align="center">
   <img src="docs/images/01_splash.png" width="19%" alt="시작 화면">
