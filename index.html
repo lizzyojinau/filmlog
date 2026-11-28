@@ -1747,15 +1747,15 @@ function recToState(r) {
     color: r.color || "#3DDBC4", memoOn: r.memoOn !== false, memo: r.memo || "", memoTexts: Array.isArray(r.memoTexts) && r.memoTexts.length ? r.memoTexts.slice() : [r.memo || ""], memoPos: r.memoPos || {}, memoScale: r.memoScale || {}, sceneText: r.sceneText || "",
     rating: +r.rating || 4, date: r.date || today(), review: r.review || "", tagOn: Object.assign(TAG_ALL(), r.tagOn || {}),
     captionOn: r.captionOn !== false, caption: r.caption || "" });
-  const asImg = s => ({ id: s.id, url: "/_blob/" + s.id, ratio: s.ratio || 16 / 9 });
+  const asImg = s => ({ id: s.id, url: blobUrl(s.id), ratio: s.ratio || 16 / 9 });
   const img = {
-    poster: r.poster && r.poster.id ? { id: r.poster.id, url: "/_blob/" + r.poster.id, ratio: r.poster.ratio } : null,
+    poster: r.poster && r.poster.id ? { id: r.poster.id, url: blobUrl(r.poster.id), ratio: r.poster.ratio } : null,
     stills: (r.stills || []).filter(s => s && s.id).map(asImg),
     memoPhotos: (r.memoPhotos || []).filter(s => s && s.id).map(s => Object.assign(asImg(s), { page: s.page || 0, size: s.size || "m", uid: s.uid || s.id }))
   };
   return { st, img };
 }
-const posterUrl = r => r.poster && r.poster.id ? "/_blob/" + r.poster.id : "";
+const posterUrl = r => r.poster && r.poster.id ? blobUrl(r.poster.id) : "";
 function openRecord(r) {
   const { st, img } = recToState(r);
   const goal = S.goal; S = st; S.goal = goal; IMG = img; recId = r.id; posterColors = []; memoPage = 0; saveDraft();
@@ -1827,7 +1827,7 @@ function posterTone(r, fallback) {
     im.onload = () => { try { toneCache[id] = extractColors(im)[0] || fb; } catch (e) { toneCache[id] = fb; }
       clearTimeout(toneT); toneT = setTimeout(() => { if (step >= 4) renderArchive(); }, 80); };
     im.onerror = () => { toneCache[id] = fb; };
-    im.src = "/_blob/" + id;
+    im.src = blobUrl(id);
   }
   return fb;
 }
@@ -1964,14 +1964,30 @@ function renderRecapScreen() {
 }
 
 /* ----- profile ----- */
+let bkNote = {};
 function renderProfile() {
   const P = $("#panel");
   P.innerHTML = `<div class="scr-h"><button type="button" class="back" id="scrBack" aria-label="홈으로">←</button><h2>내 정보</h2></div>
     <div class="field"><label for="pHandle">계정 이름 또는 작성자</label><input type="text" id="pHandle" value="${esc(S.handle)}" maxlength="30" placeholder="예: film.log"><p class="hint">홈 인사와 카드 오른쪽 아래 태그에 사용</p></div>
-    <div class="field"><label for="pGoal">이번 달 목표 (편)</label><input type="number" id="pGoal" min="1" max="99" value="${+S.goal || 8}"></div>`;
+    <div class="field"><label for="pGoal">이번 달 목표 (편)</label><input type="number" id="pGoal" min="1" max="99" value="${+S.goal || 8}"></div>
+    <div class="field"><div class="label">보관함 백업</div>
+      <p class="hint" style="margin:0 0 10px">${LOCAL ? "지금 기록은 이 기기의 브라우저에 저장됨. 브라우저 데이터를 지우면 함께 사라지니 가끔 백업해 두기" : "지금 기록은 claude.ai 계정에 저장됨"} · 백업 파일로 다른 기기나 다른 버전(claude.ai ↔ 웹사이트)으로 옮기기 가능</p>
+      ${db ? `<div class="row2"><button type="button" class="btn ghost" id="bkOut">백업 내보내기</button><label class="btn ghost" for="bkIn" style="cursor:pointer">백업 불러오기</label></div>
+      <input type="file" id="bkIn" accept=".zip,application/zip" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none">` : `<p class="hint">보관함을 쓸 수 없는 환경</p>`}
+      <p class="msg${bkNote.err ? " err" : ""}" id="bkMsg" role="status">${esc(bkNote.t || "")}</p></div>`;
   $("#scrBack").onclick = () => go(6);
   $("#pHandle").addEventListener("input", e => { S.handle = e.target.value; saveDraft(); });
   $("#pGoal").addEventListener("input", e => { S.goal = Math.max(1, Math.min(99, parseInt(e.target.value, 10) || 8)); saveDraft(); });
+  const bo = $("#bkOut"), bi = $("#bkIn"), bm = () => $("#bkMsg");
+  const note = (t, err) => { bkNote = { t, err }; setMsgEl(bm(), t, err); };
+  if (bo) bo.onclick = () => {
+    if (!records.length) { note("백업할 기록이 없음", true); return; }
+    busy(async () => { const r = await exportBackup(); note(r === "saved" ? `기록 ${records.length}개 백업 완료` : "저장 취소됨"); }, "백업 만드는 중…", note);
+  };
+  if (bi) bi.onchange = e => {
+    const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+    busy(async () => { const n = await importBackup(f); note(`기록 ${n}개 불러옴 · 같은 기록은 덮어씀`); }, "불러오는 중…", note);
+  };
 }
 
 /* ----- splash: words float up; left alone, the big star changes colour and the stars drift and bump ----- */
@@ -2281,10 +2297,115 @@ function maybeAutoReplay() {
   openReplay(last);
 }
 
+/* =========== storage outside claude.ai: everything stays in this browser (IndexedDB) =========== */
+let LOCAL = false, idb = null;
+const blobUrls = new Map();
+const blobUrl = id => LOCAL ? (blobUrls.get(id) || "") : "/_blob/" + id;
+function idbOpen() {
+  return new Promise((res, rej) => {
+    if (!window.indexedDB) return rej(new Error("no indexedDB"));
+    const r = indexedDB.open("filmlog", 1);
+    r.onupgradeneeded = () => { const d = r.result; if (!d.objectStoreNames.contains("docs")) d.createObjectStore("docs"); if (!d.objectStoreNames.contains("blobs")) d.createObjectStore("blobs"); };
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+}
+function idbReq(store, mode, fn) {
+  return new Promise((res, rej) => {
+    const t = idb.transaction(store, mode), q = fn(t.objectStore(store));
+    t.oncomplete = () => res(q ? q.result : undefined); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error);
+  });
+}
+const idbGet = (st, k) => idbReq(st, "readonly", o => o.get(k));
+const idbPut = (st, k, v) => idbReq(st, "readwrite", o => o.put(v, k));
+const idbDel = (st, k) => idbReq(st, "readwrite", o => o.delete(k));
+const idbAll = st => idbReq(st, "readonly", o => o.getAll());
+const idbKeys = st => idbReq(st, "readonly", o => o.getAllKeys());
+const jclone = v => JSON.parse(JSON.stringify(v));
+function makeLocalDB() {
+  const subs = {};
+  const emit = async path => {
+    const rows = (await idbAll("docs")).filter(r => r && r.path === path);
+    const docs = rows.map(r => ({ id: r.id, exists: true, data: () => r.data })).sort((a, b) => (b.data().savedAt || 0) - (a.data().savedAt || 0));
+    (subs[path] || []).forEach(cb => cb({ docs, metadata: { fromCache: false } }));
+  };
+  return { collection: path => ({
+    doc: id => {
+      const key = path + "|" + id;
+      return {
+        get: async () => { const r = await idbGet("docs", key); return { id, exists: !!r, data: () => r ? r.data : null }; },
+        set: async data => { await idbPut("docs", key, { path, id, data: jclone(data) }); emit(path); },
+        update: async patch => { const r = await idbGet("docs", key); await idbPut("docs", key, { path, id, data: Object.assign({}, r ? r.data : {}, jclone(patch)) }); emit(path); },
+        delete: async () => { await idbDel("docs", key); emit(path); }
+      };
+    },
+    orderBy: () => ({ limit: () => ({ onSnapshot: (cb, err) => { (subs[path] = subs[path] || []).push(cb); emit(path).catch(e => err && err(e)); return () => {}; } }) })
+  }) };
+}
+const localAssets = {
+  upload: async (blob) => { const id = "L" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); await idbPut("blobs", id, blob); blobUrls.set(id, URL.createObjectURL(blob)); return { id, url: blobUrls.get(id) }; },
+  delete: async id => { await idbDel("blobs", id); const u = blobUrls.get(id); if (u) URL.revokeObjectURL(u); blobUrls.delete(id); }
+};
+async function startLocal() {
+  idb = await idbOpen();
+  LOCAL = true;
+  for (const k of await idbKeys("blobs")) { const b = await idbGet("blobs", k); if (b) blobUrls.set(k, URL.createObjectURL(b)); }
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+  return { d: makeLocalDB(), a: localAssets, u: { id: async () => "local" } };
+}
+
+/* =========== backup: one ZIP with every record and image; works in both places =========== */
+function imgToBlob(url) {
+  return new Promise((res, rej) => {
+    const im = new Image();
+    im.onload = () => { const c = document.createElement("canvas"); c.width = im.naturalWidth; c.height = im.naturalHeight; c.getContext("2d").drawImage(im, 0, 0); c.toBlob(b => b ? res(b) : rej(new Error("blob")), "image/jpeg", .92); };
+    im.onerror = () => rej(new Error("image"));
+    im.src = url;
+  });
+}
+const recImageIds = r => [r.poster && r.poster.id, ...(r.stills || []).map(x => x.id), ...(r.memoPhotos || []).map(x => x.id)].filter(Boolean);
+async function exportBackup(msgEl) {
+  if (!window.JSZip) throw new Error("압축 도구 로드 실패. 새로고침 후 다시 시도");
+  const zip = new JSZip(), list = records.map(r => { const o = Object.assign({}, r); delete o.id; return { id: r.id, data: o }; });
+  let n = 0;
+  for (const r of records) for (const id of recImageIds(r)) {
+    if (zip.file(`images/${id}.jpg`)) continue;
+    try { zip.file(`images/${id}.jpg`, await imgToBlob(blobUrl(id))); n++; } catch (e) {}
+    $("#overlay").textContent = `백업 만드는 중… 이미지 ${n}장`;
+  }
+  zip.file("filmlog-backup.json", JSON.stringify({ app: "filmlog", version: 1, exportedAt: new Date().toISOString(), profile: { handle: S.handle || "", goal: +S.goal || 8 }, records: list }));
+  return deliver(`filmlog_백업_${today().replace(/-/g, "")}.zip`, await zip.generateAsync({ type: "blob" }));
+}
+async function importBackup(file) {
+  if (!window.JSZip) throw new Error("압축 도구 로드 실패. 새로고침 후 다시 시도");
+  let zip; try { zip = await JSZip.loadAsync(file); } catch (e) { throw new Error("필름로그 백업 ZIP 파일이 아님"); }
+  const meta = zip.file("filmlog-backup.json"); if (!meta) throw new Error("필름로그 백업 ZIP 파일이 아님");
+  const data = JSON.parse(await meta.async("string")), map = {};
+  let i = 0;
+  for (const rec of data.records || []) {
+    for (const old of recImageIds(rec.data)) {
+      if (map[old]) continue;
+      const f = zip.file(`images/${old}.jpg`); if (!f) continue;
+      const b = new Blob([await f.async("uint8array")], { type: "image/jpeg" });
+      map[old] = (await assets.upload(b, { type: "image/jpeg" })).id;
+    }
+    const d = jclone(rec.data), fix = x => x && x.id && map[x.id] ? Object.assign(x, { uid: x.uid || x.id, id: map[x.id] }) : x;
+    if (d.poster) fix(d.poster); (d.stills || []).forEach(fix); (d.memoPhotos || []).forEach(fix);
+    await recCol().doc(rec.id).set(d);
+    $("#overlay").textContent = `불러오는 중… ${++i} / ${(data.records || []).length}`;
+  }
+  if (data.profile) { if (!S.handle && data.profile.handle) S.handle = data.profile.handle; if (data.profile.goal) S.goal = +data.profile.goal; saveDraft(); }
+  return i;
+}
+
 async function initCaps() {
-  if (!(window.claude && typeof window.claude.use === "function")) { archiveState = "off"; renderArchive(); return; }
   try {
-    const [d, u, a, dl] = await Promise.all(["db", "user", "assets", "downloads"].map(n => window.claude.use(n).catch(() => null)));
+    let d, u, a, dl = null;
+    if (window.claude && typeof window.claude.use === "function") {
+      [d, u, a, dl] = await Promise.all(["db", "user", "assets", "downloads"].map(n => window.claude.use(n).catch(() => null)));
+    } else {
+      // opened outside claude.ai (GitHub Pages, a file on the computer): keep the archive in this browser
+      try { ({ d, a, u } = await startLocal()); } catch (e) { d = null; }
+    }
     downloads = dl;
     if (!d || !u || !a) { archiveState = "off"; renderArchive(); return; }
     const id = await u.id();
