@@ -619,6 +619,17 @@ body.homefit .wpill { flex: none; }
   .imgadd .ia-btns > * { flex: 1; }
 }
 
+/* example-archive banner */
+.demobar { display: none; position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(76px + env(safe-area-inset-bottom, 0px)); z-index: 45; width: min(600px, calc(100% - 24px));
+  align-items: center; gap: 10px; background: #fff; color: #000; border-radius: 999px; padding: 6px 6px 6px 16px; font-size: 12.5px; box-shadow: 0 8px 24px rgba(0,0,0,.4); }
+body.demo .demobar { display: flex; }
+body.demo:not(.noeditor) .demobar { bottom: auto; top: 8px; }
+.demobar span { flex: 1; min-width: 0; }
+.demobar button { flex: none; height: 30px; padding: 0 14px; border-radius: 999px; border: 0; background: #000; color: #fff; font: inherit; font-weight: 800; cursor: pointer; }
+body.demo main.wide { padding-bottom: calc(130px + env(safe-area-inset-bottom, 0px)); }
+.demo-cta { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding: 12px 14px; border-radius: 18px; border: 1.5px dashed #555; font-size: 13px; color: #ccc; }
+.demo-cta button { margin-left: auto; flex: none; height: 32px; padding: 0 14px; border-radius: 999px; border: 0; background: #fff; color: #000; font: inherit; font-weight: 800; cursor: pointer; }
+
 /* splash */
 .splash { position: fixed; inset: 0; z-index: 300; background: #000; overflow: hidden; display: flex; justify-content: center; }
 .splash.off { display: none; }
@@ -677,6 +688,7 @@ body.homefit .wpill { flex: none; }
 </main>
 
 <nav class="tabbar" id="tabbar" aria-label="메뉴"></nav>
+<div class="demobar" id="demobar"><span><b>예시 보관함</b> 둘러보는 중 · 바꿔도 저장되지 않음</span><button type="button" id="demoExit">나가기</button></div>
 <div class="splash" id="splash" role="dialog" aria-label="필름로그 시작">
   <div class="sp-inner">
     <div class="reels" id="spReels" aria-hidden="true"></div>
@@ -709,7 +721,8 @@ const TAG_ALL = () => ({ cover: true, memo: true, scene: true, rating: true });
 const blank = () => ({ color: "#3DDBC4", handle: "", coverTitle: "", movieTitle: "",
   memoOn: true, memo: "", memoTexts: [""], memoPos: {}, memoScale: {}, sceneText: "", rating: 4, date: today(), review: "",
   tagOn: TAG_ALL(), captionOn: true, caption: "", goal: 8 });
-const DRAFT_KEY = "filmlog-draft-v2";
+const DEMO_REQ = /[?&]demo\b/.test(location.search) && !(window.claude && typeof window.claude.use === "function");
+const DRAFT_KEY = DEMO_REQ ? "filmlog-demo-draft" : "filmlog-draft-v2";
 let S = blank();
 try { const d = JSON.parse(localStorage.getItem(DRAFT_KEY) || "null"); if (d) S = Object.assign(S, d); } catch (e) {}
 if (!S.memoPos || typeof S.memoPos !== "object") S.memoPos = {};
@@ -1842,7 +1855,7 @@ function renderArchive() {
   const P = $("#panel");
   const head = `<div class="scr-h"><button type="button" class="back" id="scrBack" aria-label="홈으로">←</button><h2>보관함</h2><span class="r" style="color:var(--muted);font-size:13px">${live().length}개</span></div>`;
   let body = "";
-  if (archiveState === "off") body = `<div class="empty">보관함은 claude.ai에 로그인한 상태에서 사용 가능<br>지금은 이미지 저장만 가능</div>`;
+  if (archiveState === "off") body = `<div class="empty">${offText("보관함")}<br>지금은 이미지 저장만 가능</div>`;
   else if (archiveState === "loading" && !records.length) body = `<div class="empty">불러오는 중…</div>`;
   else if (archiveState === "timeout" && !records.length) body = `<div class="empty">보관함에 연결하지 못함. 잠시 후 다시 열기</div>`;
   if (archView === "recap") archView = "list";
@@ -1852,7 +1865,7 @@ function renderArchive() {
   P.querySelectorAll("[data-view]").forEach(b => b.onclick = () => { if (b.dataset.view === "recap") { go(7); return; } archView = b.dataset.view; renderArchive(); });
   if (body) { $("#archBody").innerHTML = body; return; }
   if (archView === "trash") renderTrash();
-  else if (!records.length) $("#archBody").innerHTML = `<div class="empty">아직 저장한 기록 없음<br>＋에서 만들고 ‘보관함에 저장’</div>`;
+  else if (!records.length) { $("#archBody").innerHTML = `<div class="empty">아직 저장한 기록 없음<br>＋에서 만들고 ‘보관함에 저장’${LOCAL && !DEMO ? `<br><br><button type="button" class="nchip on" id="aDemo">예시 보관함 보기</button>` : ""}</div>`; const ad = $("#aDemo"); if (ad) ad.onclick = enterDemo; }
   else if (archView === "cal") renderCalendar(); else renderList();
 }
 /* star burst path, like the splash graphics */
@@ -1864,11 +1877,13 @@ const burst = (size, color = "#000", n = 12) => `<svg class="burst" width="${siz
 
 /* ----- home ----- */
 function renderHome() {
-  const P = $("#panel"), ym = today().slice(0, 7), { Y, M, days } = monthParts(ym), dNow = +today().slice(8, 10);
+  const tYm = today().slice(0, 7), ym = DEMO && demoMonth ? demoMonth : tYm, { Y, M, days } = monthParts(ym);
+  const P = $("#panel"), dNow = ym === tYm ? +today().slice(8, 10) : ym < tYm ? days : 1;
   const mr = datedRecs().filter(r => r.date.startsWith(ym)), goal = Math.max(1, +S.goal || 8), n = mr.length, bestG = ties(mr, 1);
   const recent = [...datedRecs()].sort((a, b) => b.date.localeCompare(a.date) || (b.savedAt || 0) - (a.savedAt || 0)).slice(0, 3);
   const pd = new Date(Y, M - 2, 1), prevYm = `${pd.getFullYear()}-${pad2(pd.getMonth() + 1)}`, prevRecs = datedRecs().filter(r => r.date.startsWith(prevYm));
-  const rpMonth = prevRecs.length ? prevYm : ym, rpRecs = prevRecs.length ? prevRecs : mr;
+  const past = ym < tYm;   // the example archive shows a month that has already ended
+  const rpMonth = past ? ym : prevRecs.length ? prevYm : ym, rpRecs = past ? mr : prevRecs.length ? prevRecs : mr;
   const now = Date.now(), t = r => new Date(r.date + "T12:00").getTime();
   const wk = [3, 2, 1, 0].map(k => { const rs = datedRecs().filter(r => t(r) > now - (k + 1) * 7 * DAY && t(r) <= now - k * 7 * DAY); return rs.length ? avg(rs) : null; });
   const last4 = datedRecs().filter(r => t(r) > now - 28 * DAY);
@@ -1882,7 +1897,8 @@ function renderHome() {
     + (rpRecs.length > 2 ? `<span style="width:24px;height:24px;border-radius:50%;background:#000;color:#fff;font-size:10px;margin-left:-8px;display:flex;align-items:center;justify-content:center">+${rpRecs.length - 2}</span>` : "");
   P.innerHTML = `
     <div style="font-size:30px;font-weight:900;letter-spacing:-0.02em;margin-top:6px">안녕, ${esc(name)} 👋</div>
-    ${archiveState === "off" ? `<p class="hint">보관함과 통계는 claude.ai에 로그인한 상태에서 사용 가능</p>` : ""}
+    ${archiveState === "off" ? `<p class="hint">${offText("보관함")}</p>` : ""}
+    ${LOCAL && !DEMO && !records.length ? `<div class="demo-cta"><span>아직 기록이 없다면 다른 사람의 보관함부터 구경해 보기</span><button type="button" id="hDemo">예시 보관함 보기</button></div>` : ""}
     <div style="font-size:12px;color:var(--muted);margin-top:10px">이번 달 목표</div>
     <div style="display:flex;align-items:baseline;gap:6px"><b style="font-size:20px">${n}</b><span style="font-size:13px;color:var(--muted)">/ ${goal}편</span></div>
     <div style="height:6px;background:#333;border-radius:9px;margin:6px 0 14px"><div style="width:${Math.min(100, n / goal * 100).toFixed(1)}%;height:100%;background:#fff;border-radius:9px"></div></div>
@@ -1900,7 +1916,7 @@ function renderHome() {
       <div class="home-col">
         <button type="button" class="ncard b" id="hReplay" style="flex:1">
           <span class="ct">리플레이</span><span class="cs">${+rpMonth.slice(5)}월 결산 영상</span>
-          <span style="display:flex;align-items:center;margin-top:14px"><b style="font-size:17px">${prevRecs.length ? "▶ 보기" : `D-${days - dNow}`}</b><span style="margin-left:auto;display:flex">${avatars}</span></span>
+          <span style="display:flex;align-items:center;margin-top:14px"><b style="font-size:17px">${past || prevRecs.length ? "▶ 보기" : `D-${days - dNow}`}</b><span style="margin-left:auto;display:flex">${avatars}</span></span>
         </button>
         <button type="button" class="ncard g" id="hAvg" style="flex:1">
           <span class="ct">평균 별점</span><span class="cs">최근 4주 · ★${last4.length ? avg(last4).toFixed(1) : "-"}</span>
@@ -1909,6 +1925,7 @@ function renderHome() {
       </div>
     </div>
     <button type="button" class="wpill" id="hTrash">휴지통 (${trashed().length}) <span>→</span></button>`;
+  const hd = $("#hDemo"); if (hd) hd.onclick = enterDemo;
   $("#hRecap").onclick = () => { recapMonth = ym; go(7); };
   $("#hRecent").onclick = () => { archView = "list"; go(4); };
   $("#hReplay").onclick = () => { if (rpRecs.length) openReplay(rpMonth); else { recapMonth = ym; go(7); } };
@@ -1974,7 +1991,8 @@ function renderProfile() {
       <p class="hint" style="margin:0 0 10px">${LOCAL ? "지금 기록은 이 기기의 브라우저에 저장됨. 브라우저 데이터를 지우면 함께 사라지니 가끔 백업해 두기" : "지금 기록은 claude.ai 계정에 저장됨"} · 백업 파일로 다른 기기나 다른 버전(claude.ai ↔ 웹사이트)으로 옮기기 가능</p>
       ${db ? `<div class="row2"><button type="button" class="btn ghost" id="bkOut">백업 내보내기</button><label class="btn ghost" for="bkIn" style="cursor:pointer">백업 불러오기</label></div>
       <input type="file" id="bkIn" accept=".zip,application/zip" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none">` : `<p class="hint">보관함을 쓸 수 없는 환경</p>`}
-      <p class="msg${bkNote.err ? " err" : ""}" id="bkMsg" role="status">${esc(bkNote.t || "")}</p></div>`;
+      <p class="msg${bkNote.err ? " err" : ""}" id="bkMsg" role="status">${esc(bkNote.t || "")}</p></div>
+    <p class="hint" style="text-align:center;margin-top:24px">필름로그 v2.2 · ${DEMO ? "예시 보관함 (저장 안 됨)" : LOCAL ? "브라우저 저장" : db ? "claude.ai 저장" : "저장 안 됨"}</p>`;
   $("#scrBack").onclick = () => go(6);
   $("#pHandle").addEventListener("input", e => { S.handle = e.target.value; saveDraft(); });
   $("#pGoal").addEventListener("input", e => { S.goal = Math.max(1, Math.min(99, parseInt(e.target.value, 10) || 8)); saveDraft(); });
@@ -2093,7 +2111,7 @@ function renderCalendar() {
 function renderTrashPage() {
   const P = $("#panel");
   P.innerHTML = `<div class="arch-head"><div><h2>휴지통</h2><p class="lead" style="margin:0">지운 기록은 ${TRASH_DAYS}일 뒤 자동으로 영구 삭제</p></div></div><div id="archBody"></div>`;
-  if (archiveState === "off") { $("#archBody").innerHTML = `<div class="empty">휴지통은 claude.ai에 로그인한 상태에서 사용 가능</div>`; return; }
+  if (archiveState === "off") { $("#archBody").innerHTML = `<div class="empty">${offText("휴지통")}</div>`; return; }
   if (archiveState !== "ready" && !records.length) { $("#archBody").innerHTML = `<div class="empty">불러오는 중…</div>`; return; }
   renderTrash();
 }
@@ -2298,9 +2316,12 @@ function maybeAutoReplay() {
 }
 
 /* =========== storage outside claude.ai: everything stays in this browser (IndexedDB) =========== */
-let LOCAL = false, idb = null;
+let LOCAL = false, idb = null, localFailed = false;
+/* why the archive is unavailable, in words that fit where the page was opened */
+const offText = what => localFailed ? `이 브라우저에서는 ${what}에 기록을 저장할 수 없음<br>시크릿 창이나 카카오톡 같은 앱 안 브라우저라면 Chrome·Safari에서 열어 주세요`
+  : `${what}은 claude.ai에 로그인한 상태에서 사용 가능`;
 const blobUrls = new Map();
-const blobUrl = id => LOCAL ? (blobUrls.get(id) || "") : "/_blob/" + id;
+const blobUrl = id => (LOCAL || DEMO) ? (blobUrls.get(id) || "") : "/_blob/" + id;
 function idbOpen() {
   return new Promise((res, rej) => {
     if (!window.indexedDB) return rej(new Error("no indexedDB"));
@@ -2345,6 +2366,44 @@ const localAssets = {
   upload: async (blob) => { const id = "L" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); await idbPut("blobs", id, blob); blobUrls.set(id, URL.createObjectURL(blob)); return { id, url: blobUrls.get(id) }; },
   delete: async id => { await idbDel("blobs", id); const u = blobUrls.get(id); if (u) URL.revokeObjectURL(u); blobUrls.delete(id); }
 };
+/* =========== public example archive: demo/filmlog-demo.zip, kept in memory only =========== */
+let DEMO = false, demoMonth = "";
+function makeMemDB(seed) {
+  const docs = new Map(seed.map(r => [r.id, jclone(r.data)])), subs = [];
+  const emit = () => { const list = [...docs.entries()].map(([id, d]) => ({ id, exists: true, data: () => d })).sort((a, b) => (b.data().savedAt || 0) - (a.data().savedAt || 0));
+    subs.forEach(cb => cb({ docs: list, metadata: { fromCache: false } })); };
+  const prefs = new Map();
+  return { collection: path => path.includes("/meta/") ? { doc: id => ({ get: async () => ({ exists: prefs.has(id), data: () => prefs.get(id) }), set: async d => { prefs.set(id, d); } }) } : {
+    doc: id => ({
+      get: async () => ({ id, exists: docs.has(id), data: () => docs.get(id) }),
+      set: async d => { docs.set(id, jclone(d)); setTimeout(emit); },
+      update: async u => { docs.set(id, Object.assign({}, docs.get(id), jclone(u))); setTimeout(emit); },
+      delete: async () => { docs.delete(id); setTimeout(emit); }
+    }),
+    orderBy: () => ({ limit: () => ({ onSnapshot: cb => { subs.push(cb); setTimeout(emit); return () => {}; } }) })
+  } };
+}
+async function startDemo() {
+  if (!window.JSZip) throw new Error("no zip");
+  const res = await fetch("demo/filmlog-demo.zip", { cache: "no-cache" });
+  if (!res.ok) throw new Error("no demo");
+  const zip = await JSZip.loadAsync(await res.blob());
+  const data = JSON.parse(await zip.file("filmlog-backup.json").async("string"));
+  for (const f of Object.values(zip.files)) {
+    const m = /^images\/(.+)\.jpg$/.exec(f.name); if (!m) continue;
+    blobUrls.set(m[1], URL.createObjectURL(new Blob([await f.async("uint8array")], { type: "image/jpeg" })));
+  }
+  DEMO = true;
+  const recs = data.records || [];
+  demoMonth = recs.map(r => (r.data.date || "").slice(0, 7)).filter(Boolean).sort().pop() || "";
+  const p = data.profile || {};
+  S = Object.assign(blank(), { handle: p.handle || "", goal: +p.goal || 8, color: S.color });
+  const memAssets = { upload: async blob => { const id = "D" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); blobUrls.set(id, URL.createObjectURL(blob)); return { id, url: blobUrls.get(id) }; }, delete: async () => {} };
+  return { d: makeMemDB(recs), a: memAssets, u: { id: async () => "demo" } };
+}
+const enterDemo = () => { location.href = location.pathname + "?demo=1"; };
+const leaveDemo = () => { location.href = location.pathname; };
+
 async function startLocal() {
   idb = await idbOpen();
   LOCAL = true;
@@ -2404,7 +2463,9 @@ async function initCaps() {
       [d, u, a, dl] = await Promise.all(["db", "user", "assets", "downloads"].map(n => window.claude.use(n).catch(() => null)));
     } else {
       // opened outside claude.ai (GitHub Pages, a file on the computer): keep the archive in this browser
-      try { ({ d, a, u } = await startLocal()); } catch (e) { d = null; }
+      if (DEMO_REQ) { try { ({ d, a, u } = await startDemo()); } catch (e) { d = null; } }
+      if (!d) { try { ({ d, a, u } = await startLocal()); } catch (e) { d = null; localFailed = true; } }
+      document.body.classList.toggle("demo", DEMO);
     }
     downloads = dl;
     if (!d || !u || !a) { archiveState = "off"; renderArchive(); return; }
@@ -2436,6 +2497,7 @@ async function initCaps() {
 
 /* ================= boot ================= */
 $("#hdrBack").onclick = () => go(6);
+$("#demoExit").onclick = leaveDemo;
 const toBig = () => $("#previewPane").scrollIntoView({ behavior: "smooth", block: "start" });
 $("#miniBig").onclick = toBig;
 $("#miniBig").onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toBig(); } };
