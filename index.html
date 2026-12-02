@@ -2385,8 +2385,11 @@ function makeMemDB(seed) {
 }
 async function startDemo() {
   if (!window.JSZip) throw new Error("no zip");
-  const res = await fetch("demo/filmlog-demo.zip", { cache: "no-cache" });
-  if (!res.ok) throw new Error("no demo");
+  let res = null;
+  for (const path of ["filmlog-demo.zip", "demo/filmlog-demo.zip"]) {   // next to index.html, or in a demo folder
+    try { const r = await fetch(path, { cache: "no-cache" }); if (r.ok) { res = r; break; } } catch (e) {}
+  }
+  if (!res) throw new Error("no demo");
   const zip = await JSZip.loadAsync(await res.blob());
   const data = JSON.parse(await zip.file("filmlog-backup.json").async("string"));
   for (const f of Object.values(zip.files)) {
